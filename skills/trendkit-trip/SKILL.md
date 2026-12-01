@@ -17,4 +17,6 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - 공유 모듈과 예산 테스트는 portal-portfolio의 대응 파일과 함께 수정한다.
 - 실제 API 호출 없이 `uv run --python 3.11 --with-requirements requirements.txt python -m unittest eval.test_chat_quota eval.test_openai_fallback -v`로 오류 전환/동시 예약을 검증한다.
 - 서버 조회는 한정된 컨테이너 설정 또는 `docker logs --tail 50` 수준으로 한다.
+  서버에 남아 있는 `.env.old`, `mybackupdump.sql`, `eval/results.md`를 버리지 않는다.
+  Dockerfile의 `COPY . .` 때문에 환경변수 사본과 DB 덤프는 빌드 컨텍스트에서 제외한다.
   배포/키 저장은 사용자 지시 범위에 따른다. main 기반으로 수정하고 필요 없는 브랜치를 만들지 않는다.
