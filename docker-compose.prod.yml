@@ -34,6 +34,9 @@ services:
     environment:
       DB_HOST: db
       PUBLIC: "1"
+      OPENAI_FALLBACK_BUDGET_DB: /ai-fallback/budget.sqlite3
+    volumes:
+      - ${OPENAI_FALLBACK_BUDGET_DIR:-/home/koo/server/ai-fallback-budget}:/ai-fallback
     ports:
       - "127.0.0.1:${API_PORT:-8090}:8000"
     depends_on:
@@ -66,7 +69,9 @@ services:
     environment:
       DB_HOST: db
       PYTHONIOENCODING: utf-8
+      OPENAI_FALLBACK_BUDGET_DB: /ai-fallback/budget.sqlite3
     volumes:
+      - ${OPENAI_FALLBACK_BUDGET_DIR:-/home/koo/server/ai-fallback-budget}:/ai-fallback
       - ./ingest:/srv/ingest:ro
       - ./app:/srv/app:ro
       - ./eval:/srv/eval          # 평가 결과(eval/results.md)를 써야 해서 이것만 쓰기 가능

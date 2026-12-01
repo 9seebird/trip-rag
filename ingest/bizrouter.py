@@ -19,6 +19,15 @@ from .config import (LLM_PROVIDER, BIZROUTER_API_KEY, BIZROUTER_BASE, GEMINI_API
                      EMBED_MODEL, EMBED_DIM, RERANK_MODEL, CHAT_MODEL,
                      FALLBACK_CHAT_BASE, FALLBACK_CHAT_MODEL, FALLBACK_CHAT_TIMEOUT)
 from .db import log_call
+from . import openai_fallback
+
+_gemini_cooldown = openai_fallback.Cooldown()
+
+
+class ModelHTTPError(RuntimeError):
+    def __init__(self, status_code, message):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def _key():
@@ -49,14 +58,14 @@ def _post(conn, url, payload, op, headers, timeout=120.0, retries=3, wait_429=Tr
                 if r.status_code == 429:
                     wait = _wait_429(r.text, attempt)
                     if wait > 90 or not wait_429:       # 하루 한도 같은 긴 대기, 또는 기다리면 안 되는 호출
-                        raise RuntimeError(f"HTTP 429 (한도 소진, {wait:.0f}초 뒤 풀림): {r.text[:200]}")
+                        raise ModelHTTPError(429, f"HTTP 429 (한도 소진): {r.text[:200]}")
                     print(f"  한도 초과(429) — {wait:.0f}초 쉬고 다시", flush=True)
                     time.sleep(wait)
                     continue
                 if r.status_code in (500, 502, 503, 504) and attempt < retries - 1:
                     time.sleep(2 * (attempt + 1))
                     continue
-                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
+                raise ModelHTTPError(r.status_code, f"HTTP {r.status_code}: {r.text[:300]}")
             data = r.json()
             usage = data.get("usage") or data.get("usageMetadata") or {}
             log_call(conn, LLM_PROVIDER, op, True, r.status_code, ms,
@@ -186,13 +195,32 @@ def _chat_fallback(conn, messages, op, timeout, **kw):
         raise RuntimeError(f"백업 호출 실패: {e}")
 
 
+def _chat_openai_backup(conn, messages, op, post_kw, kw):
+    t0 = time.monotonic()
+    data = openai_fallback.complete(
+        messages, max_tokens=kw.get("max_tokens", 1024),
+        timeout=(post_kw or {}).get("timeout", 20))
+    log_call(conn, "openai-fallback", op, True, 200, int((time.monotonic() - t0) * 1000),
+             tokens=(data.get("usage") or {}).get("total_tokens"), note=openai_fallback.MODEL)
+    return data["choices"][0]["message"]["content"]
+
+
 def chat(conn, messages, model=None, op="chat", post_kw=None, **kw):
+    use_openai_backup = LLM_PROVIDER == "gemini" and openai_fallback.enabled()
+    if use_openai_backup and _gemini_cooldown.active():
+        return _chat_openai_backup(conn, messages, op, post_kw, kw)
+    request_kw = dict(post_kw or {})
+    if use_openai_backup:
+        request_kw.update(retries=1, wait_429=False)
     try:
         data = _openai(conn, "/chat/completions", {
             "model": model or CHAT_MODEL, "messages": messages, **kw,
-        }, op, **(post_kw or {}))
+        }, op, **request_kw)
         return data["choices"][0]["message"]["content"]
     except RuntimeError as e:
+        if use_openai_backup and getattr(e, "status_code", None) == 429:
+            _gemini_cooldown.quota()
+            return _chat_openai_backup(conn, messages, op, post_kw, kw)
         if not FALLBACK_CHAT_BASE or not _fallback_worthy(e, post_kw):
             raise
         print(f"  주 모델 실패 → 백업({FALLBACK_CHAT_MODEL}) 사용: {str(e)[:80]}", flush=True)

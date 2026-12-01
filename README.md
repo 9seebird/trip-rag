@@ -143,3 +143,7 @@ bash scripts/install_cron.sh      # cron 등록
 docker compose -f docker-compose.prod.yml --profile tools run --rm -T \
   -e HYBRID_KW_WEIGHT=0.5 ingest python -m eval.run_eval --configs 벡터만,하이브리드
 ```
+
+## Gemini 한도 시 OpenAI 백업
+
+합산 사용량 상한과 사용자 배포 명령은 [백업 운영 문서](docs/ai-fallback.md)를 참고하세요. 기본은 비활성입니다.
