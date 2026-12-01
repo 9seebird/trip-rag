@@ -2,6 +2,8 @@
 
 운영 모델/키는 Gemini를 유지한다. HTTP 429일 때만 별도 `OPENAI_FALLBACK_API_KEY`로
 공식 `gpt-5.4-mini-2026-03-17`을 호출하는 선택 기능이다. 기본은 꺼져 있다.
+키를 두 앱에 따로 넣지 않아도 공용 `/ai-fallback/openai-api-key` 파일에서 읽을 수 있다.
+서버의 `portal-portfolio/tools/set_openai_fallback_key.py`가 숨김 입력을 처리한다.
 임베딩과 벡터 차원은 전환하지 않는다. 백업도 실패하면 기존 코스 규칙 대체가 적용된다.
 
 portal과 같은 Ubuntu 서버의 `/home/koo/server/ai-fallback-budget`를 마운트해

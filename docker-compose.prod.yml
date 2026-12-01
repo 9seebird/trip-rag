@@ -35,6 +35,7 @@ services:
       DB_HOST: db
       PUBLIC: "1"
       OPENAI_FALLBACK_BUDGET_DB: /ai-fallback/budget.sqlite3
+      OPENAI_FALLBACK_KEY_FILE: /ai-fallback/openai-api-key
     volumes:
       - ${OPENAI_FALLBACK_BUDGET_DIR:-/home/koo/server/ai-fallback-budget}:/ai-fallback
     ports:
@@ -70,6 +71,7 @@ services:
       DB_HOST: db
       PYTHONIOENCODING: utf-8
       OPENAI_FALLBACK_BUDGET_DB: /ai-fallback/budget.sqlite3
+      OPENAI_FALLBACK_KEY_FILE: /ai-fallback/openai-api-key
     volumes:
       - ${OPENAI_FALLBACK_BUDGET_DIR:-/home/koo/server/ai-fallback-budget}:/ai-fallback
       - ./ingest:/srv/ingest:ro

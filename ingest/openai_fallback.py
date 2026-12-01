@@ -29,6 +29,22 @@ def enabled():
     return os.environ.get("OPENAI_FALLBACK_ENABLED", "0") == "1"
 
 
+def api_key():
+    """Allow one private, bind-mounted key file for both applications."""
+    value = os.environ.get("OPENAI_FALLBACK_API_KEY", "").strip()
+    if value:
+        return value
+    filename = os.environ.get("OPENAI_FALLBACK_KEY_FILE", "").strip()
+    if not filename or not Path(filename).is_absolute():
+        return ""
+    try:
+        with open(filename, encoding="utf-8") as source:
+            value = source.read(4097).strip()
+        return value if len(value) <= 4096 else ""
+    except (OSError, UnicodeError):
+        return ""
+
+
 class Cooldown:
     def __init__(self):
         self.until = 0.0
@@ -162,7 +178,7 @@ def complete(messages, tools=None, max_tokens=1024, timeout=20, send=None):
         raise BackupUnavailable("백업 AI의 무료 사용 조건이 아직 확인되지 않았습니다.")
     if tools and os.environ.get("OPENAI_FALLBACK_TOOLS_VERIFIED") != "1":
         raise BackupUnavailable("업무 조회용 백업 AI의 무료 적용 확인이 필요합니다.")
-    key = os.environ.get("OPENAI_FALLBACK_API_KEY", "").strip()
+    key = api_key()
     path = os.environ.get("OPENAI_FALLBACK_BUDGET_DB", "").strip()
     if not key or not path or not Path(path).is_absolute():
         raise BackupUnavailable("백업 AI 연결 설정을 확인해야 합니다.")
@@ -191,7 +207,7 @@ if __name__ == "__main__":
     result = {"enabled": enabled(),
               "eligibility_confirmed": os.environ.get("OPENAI_FALLBACK_ELIGIBLE_CONFIRMED") == "1",
               "tool_billing_verified": os.environ.get("OPENAI_FALLBACK_TOOLS_VERIFIED") == "1",
-              "key_present": bool(os.environ.get("OPENAI_FALLBACK_API_KEY")), "model": MODEL}
+              "key_present": bool(api_key()), "model": MODEL}
     if path and Path(path).is_absolute():
         result["budget"] = Budget(path, int(os.environ.get("OPENAI_FALLBACK_DAILY_TOKENS", "2000000"))).status()
     print(json.dumps(result, ensure_ascii=False))

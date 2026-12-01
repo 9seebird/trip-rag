@@ -13,6 +13,7 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
   portal과 같은 호스트 폴더를 사용하는 공유 예약 DB, UTC 일 경계, 429만 전환하는 조건을 유지한다.
   OpenAI 무료 전용 옵션이나 $0 청구 보장이 있다고 설명하지 않는다. 기본 비활성 플래그를
   실제 계정/프로젝트 정산 확인 없이 켜지 않는다. 키는 별도 `OPENAI_FALLBACK_API_KEY`이다.
+  또는 공용 `/ai-fallback/openai-api-key` 파일에서 읽는다. 호스트 파일과 입력 명령은 portal 배포 문서를 참고한다.
 - 공유 모듈과 예산 테스트는 portal-portfolio의 대응 파일과 함께 수정한다.
 - 실제 API 호출 없이 `uv run --python 3.11 --with-requirements requirements.txt python -m unittest eval.test_chat_quota eval.test_openai_fallback -v`로 오류 전환/동시 예약을 검증한다.
 - 서버 조회는 한정된 컨테이너 설정 또는 `docker logs --tail 50` 수준으로 한다.

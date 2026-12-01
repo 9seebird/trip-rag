@@ -76,6 +76,17 @@ class BudgetTests(unittest.TestCase):
                 f.complete([], tools=[{"type": "function"}], send=lambda *x: calls.append(x))
         self.assertEqual(calls, [])
 
+    def test_private_key_file_can_be_filled_later_without_changing_primary_key(self):
+        keyfile = Path(self.tmp.name) / "openai-api-key"
+        env = {"OPENAI_FALLBACK_KEY_FILE": str(keyfile), "OPENAI_API_KEY": "primary-google-test"}
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(f.api_key(), "")
+            keyfile.write_text("test-only-backup-key\n")
+            self.assertEqual(f.api_key(), "test-only-backup-key")
+            self.assertEqual(os.environ["OPENAI_API_KEY"], "primary-google-test")
+            os.environ["OPENAI_FALLBACK_API_KEY"] = "explicit-test-override"
+            self.assertEqual(f.api_key(), "explicit-test-override")
+
     def test_one_attempt_and_unreturned_usage_stays_reserved(self):
         calls = []
         def broken(*args):
