@@ -20,3 +20,8 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
   서버에 남아 있는 `.env.old`, `mybackupdump.sql`, `eval/results.md`를 버리지 않는다.
   Dockerfile의 `COPY . .` 때문에 환경변수 사본과 DB 덤프는 빌드 컨텍스트에서 제외한다.
   배포/키 저장은 사용자 지시 범위에 따른다. main 기반으로 수정하고 필요 없는 브랜치를 만들지 않는다.
+
+- 2026-12-01 공용 키로 텍스트·사용자 정의 함수 호출·tool 결과 응답 3건/333토큰을 실제 검증했다.
+  `portfolio` Analytics의 데이터 공유 인센티브 등급이 5건/83 → 8건/416토큰으로 증가해 API usage와 일치했다.
+  검증 범위와 운영 활성화 값은 `docs/ai-fallback.md`에 있다. trip은 도구를 보내지 않아 tools 검증 플래그는 0이다.
+  이 키/모델/형식의 증거이지 모든 도구의 무료 보장이 아니다. 새 키·프로젝트·모델로 바꾸면 재확인한다.
