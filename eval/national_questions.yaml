@@ -1,0 +1,72 @@
+# 전국 검색 평가의 질문 초안. 정답은 넣지 않았으며 현재 점수 계산에 사용하지 않는다.
+# 각 지역의 실제 검색 후보를 모은 뒤 사람이 지역·방문 적합도를 검수한다.
+# area_code는 검수 시 기대 지역 확인용이다.
+
+- id: n01
+  area_code: 1
+  q: 서울에서 비 오는 날 아이와 갈 실내 박물관
+  kind: condition
+- id: n02
+  area_code: 2
+  q: 인천에서 바다 보며 걷기 좋은 곳
+  kind: situation
+- id: n03
+  area_code: 3
+  q: 대전에서 가족과 갈 과학 체험 장소
+  kind: condition
+- id: n04
+  area_code: 4
+  q: 대구에서 저녁에 산책할 만한 곳
+  kind: situation
+- id: n05
+  area_code: 5
+  q: 광주에서 문화예술 전시 볼 곳
+  kind: situation
+- id: n06
+  area_code: 6
+  q: 부산 바다 전망을 볼 수 있는 카페
+  kind: condition
+- id: n07
+  area_code: 7
+  q: 울산에서 숲이나 강변을 걷기 좋은 곳
+  kind: situation
+- id: n08
+  area_code: 8
+  q: 세종에서 아이와 걷기 좋은 공원
+  kind: condition
+- id: n09
+  area_code: 31
+  q: 경기도에서 반려견과 산책할 야외 장소
+  kind: condition
+- id: n10
+  area_code: 32
+  q: 강원에서 조용히 숲길 걷기 좋은 곳
+  kind: situation
+- id: n11
+  area_code: 33
+  q: 충북에서 전망이 좋은 자연 관광지
+  kind: situation
+- id: n12
+  area_code: 34
+  q: 충남에서 가족과 볼 역사 유적
+  kind: situation
+- id: n13
+  area_code: 35
+  q: 경북에서 전통 문화와 역사를 볼 곳
+  kind: situation
+- id: n14
+  area_code: 36
+  q: 경남에서 바다 풍경 보기 좋은 곳
+  kind: situation
+- id: n15
+  area_code: 37
+  q: 전북에서 한옥과 전통 문화를 즐길 곳
+  kind: situation
+- id: n16
+  area_code: 38
+  q: 전남에서 밤에 야경 보기 좋은 곳
+  kind: situation
+- id: n17
+  area_code: 39
+  q: 제주에서 비 오는 날 갈 실내 체험 장소
+  kind: condition

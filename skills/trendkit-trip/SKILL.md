@@ -71,6 +71,13 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - 여러 날 화면의 광고는 일정 결과를 처음 생성한 뒤 결과 아래에서 기존 승인 하단 단위만 `static/adfit.js`로 한 번 호출한다. 입력·장소 수정 버튼 곁에 두거나 일정 재생성 때 새 광고를 요청하지 않는다. localhost 미리보기는 실제 광고를 호출하지 않는다.
 - `334fc85`는 2026-12-03 운영 서버에 반영·재빌드했고, `/api/health` 성공·실제 카카오 숙소 6건·공개 화면 표시를 확인했다. 확인 당시 백업 크론과 NAS 복사는 정상이나 `HC_PING_URL`·`HC_BACKUP_URL`은 비어 있었다. 상세 증거는 `docs/nearby-lodgings.md`에 있다. 이 상태는 날짜가 지난 뒤 재확인한다.
 
+## 전국 데이터 품질 점검 (2026-12-03)
+
+- `docs/quality-audit-20261203.md`에 운영 15,395건의 유형·지역별 집계, 소개정보 실패 표본, 검색 6지역 점검을 기록했다. 이 수치는 해당 날짜 스냅샷이므로 다시 측정한다.
+- `eval/quality_audit.py`는 DB를 읽기 전용으로 열어 유형·지역·색인·최근 `detailIntro2` 호출을 집계하고 유형당 최대 3개, 총 최대 20개 실패 사례만 보여 준다. 쿼리 10초 제한을 지키며 TourAPI·LLM을 호출하지 않는다. 로그 원문 전체나 `ingest.intro_check`의 무제한 실패 목록을 운영에서 출력하지 않는다.
+- 운영 소개정보 실패 1,271건 중 레포츠 1,221건이다. 전체 소개정보 API 호출 15,434건 중 오류는 2건이었고, 실제 실패 표본 2건은 정상 응답 `totalCount=0`, 완료 표본 1건은 항목 1개였다. `ingest/fetch_intro.py`가 빈 항목도 `failed`로 기록하므로, 대량 재시도 전 빈 응답과 일시 오류를 구분해야 한다.
+- 예전 `eval/results.md`의 879건/Qwen 결과는 현재 전국 검색 점수가 아니다. `eval/labels.yaml` 20건 모두 미검수여서 `eval/run_eval.py`는 기본 실행 시 점수를 내지 않는다. `--include-unreviewed`는 별도 초안 결과만 만든다. `eval/national_questions.yaml`의 17지역 질문은 정답이 아닌 검수 초안이며, `eval/build_pool.py --questions ... --labels ... --only ...`로 기존 제주 정답과 분리해 후보를 생성한다. 사람 검수 완료 후에만 점수를 비교한다.
+
 
 ## 검색 발견·광고 폭 점검
 

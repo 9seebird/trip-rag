@@ -18,12 +18,13 @@ import yaml
 from app.extract import extract
 from app.search import (keyword_search, vector_candidates, apply_rerank, filtered_candidates,
                         hybrid_candidates, rrf)
-from ingest.config import EMBED_MODEL
+from ingest.config import EMBED_MODEL, EMBED_DIM
 from ingest.db import connect
 
 HERE = pathlib.Path(__file__).resolve().parent
 LABELS = HERE / "labels.yaml"
 RESULTS = HERE / "results.md"
+DRAFT_RESULTS = HERE / "results-draft.md"
 K = (1, 3, 5, 10)
 
 
@@ -85,17 +86,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--configs", default="", help="쉼표로. 비우면 전부")
     ap.add_argument("--kind", default="", help="situation / condition / proper 만")
+    ap.add_argument("--labels", type=pathlib.Path, default=LABELS, help="검수한 정답 YAML 경로")
+    ap.add_argument("--out", type=pathlib.Path, help="결과 Markdown 경로")
+    ap.add_argument("--include-unreviewed", action="store_true",
+                    help="미검수 정답도 사용해 탐색용 결과만 별도 파일에 쓴다")
     args = ap.parse_args()
 
-    if not LABELS.exists():
-        print("eval/labels.yaml 이 없습니다. 먼저 build_pool 을 돌리세요.")
-        return
-    items = [x for x in yaml.safe_load(LABELS.read_text(encoding="utf-8")) if x.get("expect")]
+    if not args.labels.exists():
+        print(f"{args.labels}이 없습니다. 먼저 build_pool을 돌리세요.")
+        return 2
+    labels = yaml.safe_load(args.labels.read_text(encoding="utf-8")) or []
+    items = [x for x in labels if x.get("expect") and (x.get("reviewed") or args.include_unreviewed)]
     if args.kind:
         items = [x for x in items if x.get("kind") == args.kind]
     if not items:
-        print("정답이 있는 질문이 없습니다.")
-        return
+        print("검수 완료된 정답이 없습니다. eval/labels.yaml을 검수하거나 "
+              "탐색용으로만 --include-unreviewed를 사용하세요.")
+        return 2
 
     with connect() as conn:
         models = [r["model"] for r in conn.execute(
@@ -104,6 +111,11 @@ def main():
         if args.configs:
             keep = {s.strip() for s in args.configs.split(",")}
             configs = {k: v for k, v in configs.items() if k in keep}
+        if not configs:
+            print("실행할 검색 설정이 없습니다.")
+            return 2
+
+        place_count = conn.execute("SELECT count(*) AS n FROM places").fetchone()["n"]
 
         reviewed = sum(1 for x in items if x.get("reviewed"))
         print(f"질문 {len(items)}개 (검수 완료 {reviewed}개) · 설정 {len(configs)}개\n")
@@ -132,7 +144,7 @@ def main():
         base = next((r for r in rows if r["name"] == "벡터만"), rows[0])
         lines = [
             "# 실험 결과", "",
-            f"질문 {len(items)}개 · 장소 879건 · 임베딩 `{EMBED_MODEL}` 1024차원", "",
+            f"질문 {len(items)}개 · 장소 {place_count:,}건 · 임베딩 `{EMBED_MODEL}` {EMBED_DIM}차원", "",
             "| 설정 | S@1 | S@3 | S@5 | recall@5 | recall@10 | MRR@10 | 중앙 응답시간 | S@5 기준 대비 |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
@@ -184,12 +196,22 @@ def main():
             for it, b, a in sorted(worse, key=lambda x: x[1] - x[2], reverse=True)[:5]:
                 lines.append(f"    - `{it['id']}` {it['q']} — {b:.2f} → {a:.2f}")
 
-        lines += ["", "> 정답은 여러 검색 방식으로 후보를 모아(pooling) 모델이 판정하고 사람이 검수한 것이다.",
+        provenance = ("> 정답 후보는 여러 검색 방식으로 모아 모델이 판정했으며 사람 검수 전이다."
+                      if args.include_unreviewed else
+                      "> 정답은 여러 검색 방식으로 후보를 모아(pooling) 모델이 판정하고 사람이 검수한 것이다.")
+        lines += ["", provenance,
                   "> 후보 풀에 한 번도 안 들어온 장소는 정답이 될 수 없으므로, recall 절대값은 낙관적으로 나온다.",
                   "> 설정 간 **비교**는 유효하지만 절대 성능으로 읽으면 안 된다."]
-        RESULTS.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        print(f"\neval/results.md 저장")
+        if args.include_unreviewed:
+            lines.insert(2, "> **탐색용:** 사람 검수를 마치지 않은 정답이 포함되어 품질 점수로 발표하면 안 됩니다.\n")
+        output = args.out or (DRAFT_RESULTS if args.include_unreviewed else RESULTS)
+        if args.labels != LABELS and args.out is None:
+            output = args.labels.with_name(args.labels.stem + ("-draft-results.md" if args.include_unreviewed
+                                                              else "-results.md"))
+        output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"\n{output} 저장")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
