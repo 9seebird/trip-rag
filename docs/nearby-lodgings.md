@@ -12,5 +12,12 @@
 
 - NOL 검색 경로 `https://nol.yanolja.com/discovery/list/search/PRODUCT_CATEGORY_KOREA_ACCOMMODATION?q=...`와 여기어때 검색 경로 `https://www.yeogi.com/domestic-accommodations?keyword=...`는 2026-12-03 실제 검색 화면에서 확인했다. 경로가 바뀌면 직접 다시 확인한다. 예약 사이트의 콘텐츠는 수집하지 않는다.
 - 카카오 카테고리 `AD5`와 거리 정렬은 [카카오 로컬 API 공식 문서](https://developers.kakao.com/docs/latest/ko/local/dev-guide#search-by-category)를 따른다. 카카오 API 키 사용 설정과 할당량은 운영 계정에서 확인한다.
-- 검증: `uv run --python 3.11 --with-requirements requirements.txt python -m unittest eval.test_lodgings eval.test_refresh_links -v` 및 `static/index.html`의 인라인 스크립트 `node --check`. 실제 운영 키를 쓰는 API 호출·결제·배포 검증은 수행하지 않았다.
+- 검증: `uv run --python 3.11 --with-requirements requirements.txt python -m unittest eval.test_lodgings eval.test_refresh_links -v` (13개 통과), `static/index.html`의 인라인 스크립트 `node --check`, 모의 응답 화면 확인.
 - 배포는 API 이미지 갱신만 필요하다. DB 마이그레이션이나 크론 변경은 없다. 서버 `.env`에 `KAKAO_REST_KEY`가 비어 있으면 버튼은 보이지만 조회는 준비 중 상태를 반환한다.
+
+## 운영 확인 (2026-12-03)
+
+- `334fc85`를 서버 `main`에 fast-forward로 반영하고 API 컨테이너를 다시 빌드했다. 기존 서버 수정 파일 `eval/results.md`, `scripts/backup_db.sh`와 `.env.old`는 유지했다.
+- 운영 컨테이너에서 `KAKAO_REST_KEY`가 설정돼 있음을 값 없이 확인했다. 현재 서버의 API 바인딩은 `127.0.0.1:8080`이며 `/api/health`는 `{"ok":true}`를 반환했다.
+- 운영 DB에서 좌표가 있는 장소 1건(`3067314`, 남산예장공원)을 선택해 `/api/lodgings?id=3067314`를 1회 호출했다. 응답은 `status=ok`, 숙소 6건이었다. 공개 주소 `/?lodgings=3067314`에서도 숙소명·거리·네 외부 링크가 표시됐다.
+- 확인 당시 백업과 매일 수집 크론은 등록돼 있고, 당일 04:30 백업은 로컬 덤프와 NAS 복사를 완료했다. `HC_PING_URL`, `HC_BACKUP_URL`은 설정되지 않았다. 이후 상태는 서버에서 재확인한다.

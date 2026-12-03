@@ -57,3 +57,4 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - `app/kakao.py`는 기존 `KAKAO_REST_KEY`로 카카오 로컬 카테고리 `AD5`를 반경 10km·거리순·최대 6건 조회한다. `KAKAO_DAILY_LIMIT`를 기존 키워드 조회와 공유하며 호출을 `api_calls`에 기록한다. 응답은 숙소명·주소·직선거리·카카오맵 장소 URL만 내보낸다. 숙소 목록은 DB에 저장하지 않는다.
 - `static/index.html`은 NOL·여기어때·네이버의 숙소명 **검색** 링크를 만든다. 각 사이트에 해당 숙소가 있는지와 실제 요금은 이용자가 날짜·인원을 고른 뒤 확인한다. 가격·평점·후기를 수집하거나 최저가를 주장하지 않는다. NOL·여기어때 검색 경로는 2026-12-03 화면에서 확인했으며 변경되면 다시 검증한다.
 - 운영 `.env`에 `KAKAO_REST_KEY`가 없으면 조회는 비활성 상태를 반환한다. DB 마이그레이션·크론 변경 없이 API 이미지만 재빌드하면 된다. `eval.test_lodgings`와 `eval.test_refresh_links`, 인라인 JS 문법을 검증한다.
+- `334fc85`는 2026-12-03 운영 서버에 반영·재빌드했고, `/api/health` 성공·실제 카카오 숙소 6건·공개 화면 표시를 확인했다. 확인 당시 백업 크론과 NAS 복사는 정상이나 `HC_PING_URL`·`HC_BACKUP_URL`은 비어 있었다. 상세 증거는 `docs/nearby-lodgings.md`에 있다. 이 상태는 날짜가 지난 뒤 재확인한다.
