@@ -368,17 +368,12 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-map-legend span{display:inline-flex;align-items:center;gap:5px}
 .lodging-map-legend i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:10px;font-style:normal;font-weight:800}
 .lodging-map-legend .base i{background:var(--warm);color:#fff}
-.lodging-map-selection{min-height:34px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
-  background:var(--surface);color:var(--ink-2);font-size:12.5px;line-height:1.5}
-.lodging-map-selection a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .lodging-pin{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border:2px solid var(--surface);border-radius:99px;
-  background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 7px rgba(0,0,0,.28);font:800 12px/1 sans-serif;cursor:pointer}
+  background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 7px rgba(0,0,0,.28);font:800 12px/1 sans-serif}
 .lodging-pin.base{min-width:36px;background:var(--warm);color:#fff;cursor:default}
-.lodging-pin.base:where(button){cursor:pointer}
 .lodging-pin.cluster{padding:0 7px}
 .lodging-list{display:grid;gap:9px;margin-top:15px}
 .lodging-item{padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.lodging-item.focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-line)}
 .lodging-index{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:11px}
 .lodging-item b{font-size:14px}.lodging-item small{display:block;margin:3px 0 9px;color:var(--ink-2);font-size:12px}
 .lodging-links{display:flex;flex-wrap:wrap;gap:6px}
@@ -1836,8 +1831,7 @@ function lodgingPanel(id, title){
   const mapHtml = result?.status === "ok" && result.items?.length && result.center &&
     state.kakaoConfigured && !state.kakaoFailed
     ? `<div class="lodging-map-wrap"><div class="lodging-map" data-lodging-map="${Number(id)}" aria-label="기준 장소와 주변 숙소 위치 지도"></div>
-        <p class="lodging-map-legend"><span class="base"><i>기준</i>선택한 장소</span><span><i>1</i>번호는 목록과 같아요. 같은 위치는 묶어 표시해요.</span></p>
-        <div class="lodging-map-selection" data-lodging-selected aria-live="polite">지도 번호를 누르면 숙소 이름과 카카오맵 링크를 볼 수 있어요.</div></div>` : "";
+        <p class="lodging-map-legend"><span class="base"><i>기준</i>선택한 장소</span><span><i>1</i>번호는 목록과 같아요. 같은 위치는 묶어 표시해요.</span></p></div>` : "";
   const body = !result ? "" : result.status === "loading" ? '<p class="lodging-help">주변 숙소를 찾는 중…</p>'
     : result.status === "ok" && result.items?.length
       ? `${mapHtml}<div class="lodging-list">${result.items.map((h, index) => {
@@ -1868,15 +1862,15 @@ function renderLodgingMaps(){
     map.setDraggable(false); map.setZoomable(false);
     const bounds = new kakao.maps.LatLngBounds();
     bounds.extend(center);
-    const pin = (lat, lon, label, cls, onClick) => {
-      const button = document.createElement(onClick ? "button" : "span");
-      button.className = `lodging-pin ${cls}`;
-      button.textContent = label;
-      if (onClick){ button.type = "button"; button.onclick = onClick; }
-      new kakao.maps.CustomOverlay({map, clickable: true, content: button,
-        position: new kakao.maps.LatLng(lat, lon), xAnchor: .5, yAnchor: .5, zIndex: onClick ? 2 : 3});
+    const pin = (lat, lon, label, cls) => {
+      const marker = document.createElement("span");
+      marker.className = `lodging-pin ${cls}`;
+      marker.textContent = label;
+      marker.setAttribute("aria-hidden", "true");
+      new kakao.maps.CustomOverlay({map, content: marker,
+        position: new kakao.maps.LatLng(lat, lon), xAnchor: .5, yAnchor: .5, zIndex: 3});
       bounds.extend(new kakao.maps.LatLng(lat, lon));
-      return button;
+      return marker;
     };
     const groups = [];
     result.items.forEach((hotel, index) => {
@@ -1891,27 +1885,8 @@ function renderLodgingMaps(){
       const atCenter = group === centerGroup;
       const label = `${atCenter ? "기준·" : ""}${group.indices.join("·")}`;
       const names = group.indices.map(i => result.items[i - 1].name);
-      const button = pin(group.lat, group.lon, label, `${atCenter ? "base" : "hotel"} ${group.indices.length > 1 ? "cluster" : ""}`, () => {
-        const rows = group.indices.map(i => el.closest(".lodging-panel")?.querySelector(`[data-lodging-index="${i}"]`)).filter(Boolean);
-        const selected = el.closest(".lodging-map-wrap")?.querySelector("[data-lodging-selected]");
-        if (selected){
-          selected.replaceChildren();
-          group.indices.forEach((i, n) => {
-            if (n) selected.append(" · ");
-            const hotel = result.items[i - 1];
-            const link = document.createElement("a");
-            link.href = hotel.kakao_url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.textContent = `${i}. ${hotel.name} ↗`;
-            selected.append(link);
-          });
-        }
-        rows.forEach(row => row.classList.add("focus"));
-        setTimeout(() => rows.forEach(row => row.classList.remove("focus")), 1600);
-      });
-      button.title = names.join(" · ");
-      button.setAttribute("aria-label", `${atCenter ? "기준 장소와 " : ""}${group.indices.join(", ")}번 숙소: ${names.join(", ")}`);
+      const marker = pin(group.lat, group.lon, label, `${atCenter ? "base" : "hotel"} ${group.indices.length > 1 ? "cluster" : ""}`);
+      marker.title = names.join(" · ");
     });
     map.setBounds(bounds, 34, 34, 34, 34);
     if (map.getLevel() < 3) map.setLevel(3);
