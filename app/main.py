@@ -303,6 +303,19 @@ def place(cid: int):
         return out
 
 
+@app.get("/api/lodgings", dependencies=limited)
+def lodgings(response: Response, id: int = Query(..., ge=1, description="숙소를 찾을 기준 장소 content_id")):
+    """선택한 장소 주변 숙박 후보. 요청할 때만 카카오 로컬 API를 1회 호출한다."""
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        row = conn.execute("SELECT lat, lon FROM places WHERE content_id = %s", (id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "기준 장소를 찾을 수 없습니다.")
+        if row["lat"] is None or row["lon"] is None:
+            return {"status": "no_location", "items": []}
+        return kakao.lodgings(conn, row["lat"], row["lon"])
+
+
 @app.get("/api/weather", dependencies=limited)
 def get_weather(lat: float = Query(..., ge=33, le=39), lon: float = Query(..., ge=124, le=132)):
     """앞으로 12시간 날씨 요약 (기상청 단기예보). 활용신청 전이면 ok=False."""

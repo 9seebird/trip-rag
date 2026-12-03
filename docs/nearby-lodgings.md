@@ -1,0 +1,16 @@
+# 주변 숙소와 외부 예약 검색 (2026-12-03)
+
+## 동작
+
+- 검색 장소 상세 창에서 `주변 숙소 찾기`, 반나절 코스 끝에서 `마지막 장소 주변 숙소`를 누르면 조회한다. 서버 렌더링 `/place/{id}`에서도 `/?lodgings={id}`로 같은 화면을 연다.
+- `GET /api/lodgings?id={content_id}`는 운영 DB의 장소 좌표만 사용한다. 임의 좌표를 받지 않는다. `app/limits.py`의 공개 요청 제한을 적용한다.
+- `app/kakao.py`는 기존 `KAKAO_REST_KEY`로 카카오 로컬 카테고리 검색 `AD5`를 10km 안에서 가까운 순으로 최대 6건 호출한다. 기존 `KAKAO_DAILY_LIMIT`와 `api_calls` 호출 기록을 공유한다. 키가 없거나 한도에 닿으면 화면에 이유를 표시한다.
+- 응답에는 숙소명, 주소, 카카오가 제공한 직선 거리, 카카오맵 장소 URL만 넣는다. 다른 응답 필드(가격, 평점, 후기 등)는 반환하거나 DB에 저장하지 않는다. 브라우저에서는 열린 탭의 메모리에만 조회 결과를 둔다.
+- 각 숙소의 링크는 카카오맵 장소와 NOL·여기어때·네이버의 **숙소명 검색 결과**를 연다. 특정 숙소의 예약 상품으로 직접 연결되거나 네 사이트에 모두 같은 숙소가 있다는 보장은 없다. 이용자가 숙소명·주소를 확인하고 각 사이트에서 날짜·인원을 정해 요금을 확인한다. 순서는 거리 기준이며 최저가 비교 결과가 아니다.
+
+## 링크와 운영
+
+- NOL 검색 경로 `https://nol.yanolja.com/discovery/list/search/PRODUCT_CATEGORY_KOREA_ACCOMMODATION?q=...`와 여기어때 검색 경로 `https://www.yeogi.com/domestic-accommodations?keyword=...`는 2026-12-03 실제 검색 화면에서 확인했다. 경로가 바뀌면 직접 다시 확인한다. 예약 사이트의 콘텐츠는 수집하지 않는다.
+- 카카오 카테고리 `AD5`와 거리 정렬은 [카카오 로컬 API 공식 문서](https://developers.kakao.com/docs/latest/ko/local/dev-guide#search-by-category)를 따른다. 카카오 API 키 사용 설정과 할당량은 운영 계정에서 확인한다.
+- 검증: `uv run --python 3.11 --with-requirements requirements.txt python -m unittest eval.test_lodgings eval.test_refresh_links -v` 및 `static/index.html`의 인라인 스크립트 `node --check`. 실제 운영 키를 쓰는 API 호출·결제·배포 검증은 수행하지 않았다.
+- 배포는 API 이미지 갱신만 필요하다. DB 마이그레이션이나 크론 변경은 없다. 서버 `.env`에 `KAKAO_REST_KEY`가 비어 있으면 버튼은 보이지만 조회는 준비 중 상태를 반환한다.

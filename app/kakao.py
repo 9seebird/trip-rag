@@ -10,12 +10,14 @@
 """
 import os
 import time
+from urllib.parse import urlparse
 
 import httpx
 
 from ingest.db import log_call, used_today
 
 URL = "https://dapi.kakao.com/v2/local/search/keyword.json"
+CATEGORY_URL = "https://dapi.kakao.com/v2/local/search/category.json"
 KEY = os.getenv("KAKAO_REST_KEY", "").strip()
 DAILY_LIMIT = int(os.getenv("KAKAO_DAILY_LIMIT", "3000"))   # 무료 쿼터 안에서 넉넉히. 넘으면 그날은 안 부른다
 TIMEOUT = 3.0                                               # 검색 화면을 오래 붙잡지 않는다
@@ -66,3 +68,52 @@ def keyword(conn, query, near=None, size=8):
             "lat": lat, "lon": lon,
         })
     return [o for o in out if o["name"]]
+
+
+def lodgings(conn, lat, lon, radius_km=10, size=6):
+    """카카오 숙박(AD5) 카테고리에서 주변 후보만 일시 조회한다. DB에 저장하지 않는다."""
+    if not KEY:
+        return {"status": "disabled", "items": []}
+    if used_today(conn, "kakao") >= DAILY_LIMIT:
+        return {"status": "limit", "items": []}
+    params = {"category_group_code": "AD5", "x": lon, "y": lat,
+              "radius": int(min(max(radius_km, 1), 20) * 1000),
+              "sort": "distance", "size": max(1, min(size, 15))}
+    t0 = time.time()
+    try:
+        r = httpx.get(CATEGORY_URL, params=params,
+                      headers={"Authorization": f"KakaoAK {KEY}"}, timeout=TIMEOUT)
+        ms = int((time.time() - t0) * 1000)
+        if r.status_code != 200:
+            log_call(conn, "kakao", "lodgings", False, r.status_code, ms, note=r.text[:200])
+            return {"status": "unavailable", "items": []}
+        body = r.json()
+        if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
+            log_call(conn, "kakao", "lodgings", False, r.status_code, ms, note="invalid response")
+            return {"status": "unavailable", "items": []}
+        log_call(conn, "kakao", "lodgings", True, r.status_code, ms)
+        docs = body["documents"]
+    except (httpx.HTTPError, ValueError) as exc:
+        log_call(conn, "kakao", "lodgings", False, None,
+                 int((time.time() - t0) * 1000), note=str(exc)[:200])
+        return {"status": "unavailable", "items": []}
+    items = []
+    for doc in docs:
+        if not isinstance(doc, dict):
+            continue
+        name = str(doc.get("place_name") or "").strip()
+        try:
+            distance_m = int(doc["distance"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        url = str(doc.get("place_url") or "")
+        parsed = urlparse(url)
+        if not name or distance_m < 0 or distance_m > params["radius"]:
+            continue
+        if parsed.scheme not in ("http", "https") or parsed.netloc != "place.map.kakao.com":
+            continue
+        items.append({"name": name,
+                      "addr": doc.get("road_address_name") or doc.get("address_name") or "",
+                      "distance_m": distance_m,
+                      "kakao_url": parsed._replace(scheme="https").geturl()})
+    return {"status": "ok", "items": items}

@@ -674,7 +674,7 @@ def place_page(cid: int):
 {hero}
 {reviews}
 <div class="cols"><div>{f'<div class="ov">{e(ov)}</div>' if ov else '<p class="empty">소개글을 받아 오는 중이에요. 하루 안에 채워져요.</p>'}
-<div class="acts">{course}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a>' if slug else ''}</div></div>
+<div class="acts">{course}{f'<a class="btn" href="/?lodgings={cid}">근처 숙소·예약 사이트 보기</a>' if r.get('lat') is not None and r.get('lon') is not None else ''}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a>' if slug else ''}</div></div>
 <div class="box"><dl class="facts">{''.join(f'<dt>{k}</dt><dd>{e(v)}</dd>' for k, v in facts) or '<dd>정보가 아직 없어요.</dd>'}</dl>
 <p style="font-size:12px;color:var(--muted);margin:12px 0 0">한국관광공사 정보 기준이에요. 운영시간·요금은 바뀔 수 있으니 방문 전에 확인하세요.</p></div></div>
 {f'<h2>근처 가볼 만한 곳 <small>{e(r["title"])} 주변</small></h2>' + grid(near, lambda x: card(x, TYPE.get(x["content_type"], ""))) if near else ''}"""
