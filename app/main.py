@@ -2,6 +2,7 @@ import hmac
 import os
 import time
 import re
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -14,6 +15,7 @@ from ingest.db import connect
 from ingest.migrate import apply as apply_migrations
 from . import cache, kakao, limits, pages, weather
 from .course import build as build_course
+from .trip_plan import build as build_trip, minutes as trip_minutes
 from .extract import AREA_NAME
 from .search import _row, attach_crowd, crowd_level, find as run_find, run as run_search
 
@@ -318,6 +320,62 @@ def lodgings(response: Response, id: int = Query(..., ge=1, description="숙소�
         }
 
 
+@app.get("/api/trip/hotels", dependencies=limited)
+def trip_hotels(response: Response, q: str = Query(..., min_length=2, max_length=80)):
+    """숙소명 명시 검색. 가격·후기·예약 정보는 받지 않는다."""
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        return kakao.search_hotels(conn, q)
+
+
+class TripHotel(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    addr: str = Field(default="", max_length=150)
+    lat: float = Field(ge=33, le=39)
+    lon: float = Field(ge=124, le=132)
+
+
+class TripPlanRequest(BaseModel):
+    hotel: TripHotel
+    start_date: date
+    days: int = Field(ge=1, le=3)
+    arrival_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    departure_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    companions: list[Literal["solo", "partner", "friends", "kids", "pet"]] = Field(default_factory=list, max_length=5)
+    styles: list[Literal["nature", "culture", "photo", "activity", "food"]] = Field(default_factory=list, max_length=5)
+    pace: Literal["relaxed", "balanced", "full"] = "balanced"
+    fixed_days: list[list[int] | None] | None = Field(default=None, max_length=3)
+    pinned_ids: list[int] = Field(default_factory=list, max_length=15)
+    excluded_ids: list[int] = Field(default_factory=list, max_length=30)
+
+
+@app.post("/api/trip/plan", dependencies=limited)
+def plan_trip(payload: TripPlanRequest, response: Response):
+    """별도 여러 날 계획. 기존 반나절 코스와 데이터·동작을 공유하지 않는다."""
+    response.headers["Cache-Control"] = "no-store"
+    today = datetime.now(limits.KST).date()
+    if not today <= payload.start_date <= today + timedelta(days=365):
+        raise HTTPException(422, "여행 시작일은 오늘부터 1년 안에서 골라 주세요.")
+    if payload.days == 1 and trip_minutes(payload.arrival_time) >= trip_minutes(payload.departure_time):
+        raise HTTPException(422, "마치는 시각은 시작 시각보다 늦어야 합니다.")
+    if payload.fixed_days is not None and len(payload.fixed_days) != payload.days:
+        raise HTTPException(422, "저장한 날짜별 장소 수가 여행 일수와 다릅니다.")
+    fixed_ids = [cid for group in payload.fixed_days or [] if group for cid in group]
+    if any(group is not None and len(group) > 5 for group in payload.fixed_days or []):
+        raise HTTPException(422, "하루에 저장할 장소는 최대 5곳입니다.")
+    if any(cid <= 0 for cid in fixed_ids) or len(fixed_ids) != len(set(fixed_ids)):
+        raise HTTPException(422, "저장한 장소 번호가 올바르지 않습니다.")
+    if any(cid <= 0 for cid in payload.pinned_ids + payload.excluded_ids):
+        raise HTTPException(422, "장소 번호가 올바르지 않습니다.")
+    spec = payload.model_dump()
+    started = time.time()
+    with connect() as conn:
+        out = build_trip(conn, spec)
+        cache.log(conn, "trip", results=sum(len(day["stops"]) for day in out["days"]),
+                  took_ms=int((time.time() - started) * 1000))
+        return out
+
+
 @app.get("/api/weather", dependencies=limited)
 def get_weather(lat: float = Query(..., ge=33, le=39), lon: float = Query(..., ge=124, le=132)):
     """앞으로 12시간 날씨 요약 (기상청 단기예보). 활용신청 전이면 ok=False."""
@@ -523,6 +581,11 @@ def admin_page():
 @app.get("/contact")
 def contact_page():
     return FileResponse("static/contact.html")
+
+
+@app.get("/trip")
+def trip_page():
+    return FileResponse("static/trip.html")
 
 
 @app.get("/manifest.webmanifest")

@@ -123,3 +123,49 @@ def lodgings(conn, lat, lon, radius_km=10, size=6):
                       "lat": hotel_lat, "lon": hotel_lon,
                       "kakao_url": parsed._replace(scheme="https").geturl()})
     return {"status": "ok", "items": items}
+
+
+def search_hotels(conn, query, size=10):
+    """이름으로 카카오 숙박 장소를 찾는다. 여행 계획 선택용이며 DB에 저장하지 않는다."""
+    query = " ".join((query or "").split())[:80]
+    if len(query) < 2:
+        return {"status": "ok", "items": []}
+    if not KEY:
+        return {"status": "disabled", "items": []}
+    if used_today(conn, "kakao") >= DAILY_LIMIT:
+        return {"status": "limit", "items": []}
+    params = {"query": query, "category_group_code": "AD5", "size": max(1, min(size, 15))}
+    t0 = time.time()
+    try:
+        r = httpx.get(URL, params=params,
+                      headers={"Authorization": f"KakaoAK {KEY}"}, timeout=TIMEOUT)
+        ms = int((time.time() - t0) * 1000)
+        if r.status_code != 200:
+            log_call(conn, "kakao", "hotel_search", False, r.status_code, ms, note=r.text[:200])
+            return {"status": "unavailable", "items": []}
+        body = r.json()
+        if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
+            log_call(conn, "kakao", "hotel_search", False, r.status_code, ms, note="invalid response")
+            return {"status": "unavailable", "items": []}
+        log_call(conn, "kakao", "hotel_search", True, r.status_code, ms)
+    except (httpx.HTTPError, ValueError) as exc:
+        log_call(conn, "kakao", "hotel_search", False, None,
+                 int((time.time() - t0) * 1000), note=str(exc)[:200])
+        return {"status": "unavailable", "items": []}
+    items = []
+    for doc in body["documents"]:
+        if not isinstance(doc, dict) or doc.get("category_group_code") != "AD5":
+            continue
+        try:
+            lat, lon = float(doc["y"]), float(doc["x"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = str(doc.get("place_name") or "").strip()
+        parsed = urlparse(str(doc.get("place_url") or ""))
+        if (not name or not math.isfinite(lat) or not math.isfinite(lon)
+                or not 33 <= lat <= 39 or not 124 <= lon <= 132
+                or parsed.scheme not in ("http", "https") or parsed.netloc != "place.map.kakao.com"):
+            continue
+        items.append({"name": name, "addr": doc.get("road_address_name") or doc.get("address_name") or "",
+                      "lat": lat, "lon": lon, "kakao_url": parsed._replace(scheme="https").geturl()})
+    return {"status": "ok", "items": items}

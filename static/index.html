@@ -68,6 +68,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .top nav a.feedback-nav{display:inline-flex;align-items:center;gap:6px;background:var(--warm-soft);color:var(--warm);
   border:1px solid color-mix(in srgb,var(--warm) 22%,transparent);border-radius:999px;font-weight:750;padding:8px 13px;white-space:nowrap}
 .top nav a.feedback-nav:hover{background:var(--voice-bg);border-color:var(--warm)}
+.top nav a.trip-nav{color:var(--accent);font-weight:750}
 .saved-btn{display:inline-flex;align-items:center;gap:5px;border:0;background:none;font-size:13.5px;color:var(--ink-2);padding:6px 10px;border-radius:8px}
 .saved-btn:hover{background:var(--surface-2)}
 .saved-btn b{font-size:12px;background:var(--warm);color:#fff;border-radius:999px;padding:0 6px;line-height:18px}
@@ -190,6 +191,7 @@ body.has-result .chips{display:none}
 /* 좁은 화면 코스: 카드 아래에 지도를 두고, 일정을 내려 보는 동안 위에 붙어 있게 */
 @media (max-width:960px){
   #pane > .mapbox{position:sticky;top:8px;z-index:20;height:190px;margin:0 0 18px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+  body.in-course.lodging-visible #pane > .mapbox{opacity:0;pointer-events:none}
   body.has-result .understood:empty{min-height:0;margin:0}
 }
 
@@ -298,6 +300,7 @@ body.in-course .main{padding-top:6px}
 }
 .course-head h2{margin:0;font-size:22px;letter-spacing:-.03em;line-height:1.3}
 .course-head p{margin:4px 0 0;color:var(--ink-2)}
+.ch-source-note{margin:9px 0 0;padding:8px 10px;border-radius:9px;background:var(--surface-2);color:var(--ink-2);font-size:12px}
 .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 14px;min-width:96px}
 .stat b{display:block;font-size:18px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -363,9 +366,22 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-head h3{font-size:16px;margin:2px 0 0}.lodging-head p{font-size:12.5px;color:var(--ink-2);margin:4px 0 0}
 .lodging-head button{flex:none;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
 .lodging-anchor{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;font-size:13px;font-weight:700}
-.lodging-anchor select{max-width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--accent-line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
+.lodging-anchor-select{position:relative;width:min(320px,100%);min-width:180px;max-width:100%}
+.lodging-anchor-select[open]{z-index:25}
+.lodging-anchor-select summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:7px 12px;border:1px solid var(--accent-line);border-radius:10px;background:var(--surface);color:var(--ink);box-shadow:0 2px 6px rgba(18,96,105,.08);cursor:pointer;list-style:none}
+.lodging-anchor-select summary::-webkit-details-marker{display:none}
+.lodging-anchor-select summary::after{content:"";width:7px;height:7px;margin-left:auto;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg) translateY(-2px)}
+.lodging-anchor-select[open] summary::after{transform:rotate(225deg) translateY(-2px)}
+.lodging-anchor-select summary:focus-visible,.lodging-anchor-option:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lodging-anchor-number{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:11px}
+.lodging-anchor-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lodging-anchor-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:100%;width:max-content;max-width:min(330px,calc(100vw - 64px));max-height:230px;overflow:auto;padding:6px;border:1px solid var(--accent-line);border-radius:13px;background:var(--surface);box-shadow:0 12px 30px rgba(15,64,75,.18)}
+.lodging-anchor-option{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.lodging-anchor-option:hover,.lodging-anchor-option[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.lodging-anchor-option span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lodging-anchor-help{margin:5px 0 0;color:var(--ink-2);font-size:12px}
-.lodging-map-wrap{position:relative;margin-top:14px}
+.lodging-map-wrap{margin-top:14px}
+.lodging-map-stage{position:relative}
 .lodging-map{height:240px;border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow:clip!important;background:var(--surface-2)}
 .lodging-map.course{height:300px}
 .lodging-map-tools{position:absolute;z-index:5;top:9px;right:9px;display:grid;gap:5px}
@@ -373,6 +389,12 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-map-tools button[data-lodging-pan]{font-size:11px}
 .lodging-map-tools button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .lodging-map-tools button:disabled{opacity:.45;cursor:default}
+.lodging-map-shield{display:none}
+@media (pointer:coarse){
+  .lodging-map-shield{display:flex;position:absolute;inset:0;z-index:4;align-items:flex-end;justify-content:center;padding-bottom:10px;border:0;background:transparent;touch-action:pan-y}
+  .lodging-map-shield span{padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700}
+  .lodging-map-stage.live .lodging-map-shield{display:none}
+}
 .lodging-map-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:7px 0 0;color:var(--ink-2);font-size:12px}
 .lodging-map-legend span{display:inline-flex;align-items:center;gap:5px}
 .lodging-map-legend i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:10px;font-style:normal;font-weight:800}
@@ -390,8 +412,12 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-links{display:flex;flex-wrap:wrap;gap:6px}
 .lodging-links a{padding:6px 8px;border:1px solid var(--accent-line);border-radius:8px;color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
 .lodging-links a:hover{background:var(--accent-soft)}
+.lodging-trip-link{display:inline-flex;margin-top:9px;padding:7px 10px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:800;text-decoration:none}
+.lodging-trip-link:hover{filter:brightness(.92)}
 .lodging-help{margin:10px 0 0;color:var(--ink-2);font-size:12px;line-height:1.5}
-@media(max-width:600px){.lodging-head{align-items:flex-start;flex-direction:column}.lodging-head button{width:100%}}
+@media(max-width:600px){.lodging-head{align-items:flex-start;flex-direction:column}.lodging-head button{width:100%}
+  .lodging-anchor{display:block}.lodging-anchor-select{margin-top:7px;width:100%}.lodging-anchor-select summary{width:100%}
+  .lodging-anchor-menu{width:100%;max-width:100%}.lodging-map.course{height:240px}}
 .report-place{display:inline-block;margin:8px 0 2px;color:var(--muted);font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
 .report-place:hover{color:var(--accent)}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin:12px 0;padding:12px 14px;background:var(--surface-2);border-radius:12px}
@@ -588,6 +614,14 @@ body.has-result .home{display:none}
 
 /* 검색 결과·지역 목록으로 이어지는 실제 링크와 작은 화면 광고 폭 */
 .travel-browse{padding:20px 0 10px}.travel-browse h2{font-size:19px;margin:0 0 8px}.travel-browse p{font-size:13px;color:var(--muted);margin:0 0 12px}.travel-browse nav{display:flex;gap:8px;flex-wrap:wrap}.travel-browse a{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 13px;font-size:13px;text-decoration:none}.travel-browse a:hover{border-color:var(--accent);color:var(--accent)}
+.home-source-note{margin:12px 0 0;color:var(--ink-2);font-size:12px;line-height:1.5}
+.trip-quick{display:none}
+.trip-entry{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 8px;padding:14px 17px;border:1px solid var(--accent-line);border-radius:14px;background:var(--accent-soft)}
+.trip-entry b{display:block;font-size:15px}.trip-entry p{margin:2px 0 0;color:var(--ink-2);font-size:12.5px}.trip-entry a{flex:none;padding:9px 13px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:750;text-decoration:none}
+body.has-result .trip-entry{display:none}
+@media(max-width:600px){.trip-entry{align-items:stretch;flex-direction:column}.trip-entry a{text-align:center}}
+@media(max-width:600px){.trip-quick{display:inline-flex;margin-top:8px;padding:7px 10px;border:1px solid var(--accent-line);border-radius:999px;background:var(--surface);color:var(--accent);font-size:12px;font-weight:800;text-decoration:none}}
+body.has-result .trip-quick{display:none}
 body.has-result .travel-browse{display:none}
 .adfit{position:relative;padding-top:18px;box-sizing:content-box}.adfit::before{content:"광고";position:absolute;left:0;top:0;font-size:10px;color:var(--muted)}
 .adfit[data-ad-state="too-narrow"]{display:none}
@@ -599,7 +633,7 @@ body.has-result .travel-browse{display:none}
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><i><svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22a9 9 0 0 1 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="11" r="3" fill="#fdba74"/></svg></i>반나절<small>말로 찾는 여행 코스</small></a>
-    <nav><button type="button" class="saved-btn home-btn" id="homeBtn" aria-label="처음 화면으로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span>처음으로</span></button><button type="button" class="saved-btn" id="wxBtn" aria-haspopup="dialog" aria-label="날씨 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M18.4 5.6l-1 1"/><path d="M8.5 11a3.5 3.5 0 0 1 6.6-1.6"/><path d="M7 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 7 20z"/></svg><span>날씨</span></button><button type="button" class="saved-btn" id="savedBtn" aria-haspopup="dialog" aria-label="저장한 곳 보기"></button><a href="/lab" title="검색 방식을 나란히 비교해 보는 화면">검색 실험실</a><a class="feedback-nav" href="/contact" data-inquiry><span aria-hidden="true">✎</span> 의견 보내기</a></nav>
+    <nav><button type="button" class="saved-btn home-btn" id="homeBtn" aria-label="처음 화면으로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span>처음으로</span></button><button type="button" class="saved-btn" id="wxBtn" aria-haspopup="dialog" aria-label="날씨 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M18.4 5.6l-1 1"/><path d="M8.5 11a3.5 3.5 0 0 1 6.6-1.6"/><path d="M7 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 7 20z"/></svg><span>날씨</span></button><button type="button" class="saved-btn" id="savedBtn" aria-haspopup="dialog" aria-label="저장한 곳 보기"></button><a class="trip-nav" href="/trip">여러 날 여행</a><a href="/lab" title="검색 방식을 나란히 비교해 보는 화면">검색 실험실</a><a class="feedback-nav" href="/contact" data-inquiry><span aria-hidden="true">✎</span> 의견 보내기</a></nav>
   </header>
 
   <section class="hero">
@@ -612,11 +646,14 @@ body.has-result .travel-browse{display:none}
              placeholder="비 오는 날 아이랑 갈 만한 실내" aria-label="어떤 곳을 찾으세요?">
       <button id="go" type="submit">찾기</button>
     </form>
+    <p class="home-source-note">운영시간·휴무는 한국관광공사 정보를 참고하며 실제와 다를 수 있어요. 방문 전 확인해 주세요.</p>
+    <a class="trip-quick" href="/trip">숙소 기준 1~3일 여행 →</a>
     <div class="row">
       <button type="button" class="region-btn" id="regionBtn" aria-haspopup="dialog"></button>
       <button type="button" class="region-btn" id="nearBtn"></button>
     </div>
     <div id="qrows"></div>
+    <section class="trip-entry" aria-label="여러 날 여행"><div><b>숙소를 정했다면, 여러 날 여행도 짜 보세요</b><p>숙소와 날짜를 골라 1~3일의 장소를 살펴볼 수 있어요.</p></div><a href="/trip">숙소 기준 여행 짜기 →</a></section>
     </div>
     <aside class="voice-card" aria-labelledby="voiceTitle">
       <span class="eyebrow">여행자 의견함</span>
@@ -1250,7 +1287,14 @@ function placeMap(){
   else homeMap();
   if (state.map) requestAnimationFrame(() => state.map.relayout());
 }
-addEventListener("resize", () => { if (document.body.classList.contains("in-course")) placeMap(); });
+function syncCourseMapVisibility(){
+  const panel = document.querySelector("#pane > .lodging-panel");
+  const rect = panel?.getBoundingClientRect();
+  document.body.classList.toggle("lodging-visible", Boolean(document.body.classList.contains("in-course") && narrow()
+    && rect && rect.top < innerHeight - 80 && rect.bottom > 80));
+}
+addEventListener("scroll", syncCourseMapVisibility, {passive:true});
+addEventListener("resize", () => { if (document.body.classList.contains("in-course")) placeMap(); syncCourseMapVisibility(); });
 function clearMap(){
   state.overlays.forEach(o => o.setMap(null)); state.overlays = [];
   if (state.line){ state.line.setMap(null); state.line = null; }
@@ -1851,14 +1895,17 @@ function lodgingPanel(id, title, course = false){
   const result = lodgingState.get(String(id));
   const stops = course ? courseLodgingStops() : [];
   const anchor = course ? stops.find(s => String(s.content_id) === String(id)) : null;
-  const anchorPicker = course ? `<label class="lodging-anchor">숙소를 찾을 위치
-    <select data-lodging-anchor aria-label="숙소를 찾을 코스 장소">${stops.map((s, i) =>
-      `<option value="${Number(s.content_id)}" ${String(s.content_id) === String(id) ? "selected" : ""}>${i + 1}. ${esc(s.title)}</option>`).join("")}</select></label>
+  const anchorIndex = stops.findIndex(s => String(s.content_id) === String(id));
+  const anchorPicker = course ? `<div class="lodging-anchor"><span>숙소를 찾을 위치</span>
+    <details class="lodging-anchor-select"><summary aria-label="숙소를 찾을 위치: ${esc(anchor?.title || "선택한 장소")}"><span class="lodging-anchor-number">${anchorIndex + 1}</span><span class="lodging-anchor-current">${esc(anchor?.title || "선택한 장소")}</span></summary>
+      <div class="lodging-anchor-menu" aria-label="코스 장소 선택">${stops.map((s, i) =>
+        `<button type="button" class="lodging-anchor-option" data-lodging-anchor="${Number(s.content_id)}" aria-pressed="${String(s.content_id) === String(id)}"><span class="lodging-anchor-number">${i + 1}</span><span>${esc(s.title)}</span></button>`).join("")}</div></details></div>
     <p class="lodging-anchor-help">${esc(anchor?.title || "선택한 장소")}에서 반경 10km 안의 숙소를 거리순으로 찾습니다. 코스 전체의 최적 숙소 순위는 아니에요.</p>` : "";
   const mapHtml = result?.status === "ok" && result.items?.length && result.center &&
     state.kakaoConfigured && !state.kakaoFailed
-    ? `<div class="lodging-map-wrap"><div class="lodging-map ${course ? "course" : ""}" data-lodging-map="${Number(id)}" data-lodging-course="${course ? "1" : "0"}" aria-label="${course ? "코스 장소와 주변 숙소 위치 지도" : "기준 장소와 주변 숙소 위치 지도"}"></div>
-        <div class="lodging-map-tools" role="group" aria-label="숙소 지도 조작"><button type="button" data-lodging-zoom="in" aria-label="숙소 지도 확대" title="확대">＋</button><button type="button" data-lodging-zoom="out" aria-label="숙소 지도 축소" title="축소">－</button><button type="button" data-lodging-zoom="fit" aria-label="숙소 지도 전체 보기" title="전체 보기">전체</button><button type="button" data-lodging-pan aria-pressed="false" aria-label="지도 이동과 제스처 확대 켜기" title="지도 이동과 제스처 확대 켜기">조작</button></div>
+    ? `<div class="lodging-map-wrap"><div class="lodging-map-stage"><div class="lodging-map ${course ? "course" : ""}" data-lodging-map="${Number(id)}" data-lodging-course="${course ? "1" : "0"}" aria-label="${course ? "코스 장소와 주변 숙소 위치 지도" : "기준 장소와 주변 숙소 위치 지도"}"></div>
+        <button type="button" class="lodging-map-shield" data-lodging-unlock aria-label="숙소 지도 움직이기"><span>지도를 누르면 움직일 수 있어요</span></button>
+        <div class="lodging-map-tools" role="group" aria-label="숙소 지도 조작"><button type="button" data-lodging-zoom="in" aria-label="숙소 지도 확대" title="확대">＋</button><button type="button" data-lodging-zoom="out" aria-label="숙소 지도 축소" title="축소">－</button><button type="button" data-lodging-zoom="fit" aria-label="숙소 지도 전체 보기" title="전체 보기">전체</button><button type="button" data-lodging-pan aria-pressed="false" aria-label="지도 이동과 제스처 확대 켜기" title="지도 이동과 제스처 확대 켜기">조작</button></div></div>
         <p class="lodging-map-legend">${course ? '<span class="base"><i>1</i>주황색은 코스 순서 (선은 직선 안내)</span>' : '<span class="base"><i>기준</i>선택한 장소</span>'}<span><i>1</i>청록색은 숙소 목록 번호 · 같은 위치는 묶어 표시</span></p></div>` : "";
   const body = !result ? "" : result.status === "loading" ? '<p class="lodging-help">주변 숙소를 찾는 중…</p>'
     : result.status === "ok" && result.items?.length
@@ -1870,7 +1917,8 @@ function lodgingPanel(id, title, course = false){
             <div class="lodging-links"><a href="${esc(h.kakao_url)}" target="_blank" rel="noopener noreferrer">카카오맵 ↗</a>
               <a href="https://nol.yanolja.com/discovery/list/search/PRODUCT_CATEGORY_KOREA_ACCOMMODATION?q=${q}" target="_blank" rel="noopener noreferrer">NOL 검색 ↗</a>
               <a href="https://www.yeogi.com/domestic-accommodations?keyword=${q}" target="_blank" rel="noopener noreferrer">여기어때 검색 ↗</a>
-              <a href="https://search.naver.com/search.naver?query=${naver}" target="_blank" rel="noopener noreferrer">네이버 검색 ↗</a></div></div>`;
+              <a href="https://search.naver.com/search.naver?query=${naver}" target="_blank" rel="noopener noreferrer">네이버 검색 ↗</a></div>
+            <a class="lodging-trip-link" href="/trip?hotel_name=${q}&hotel_addr=${encodeURIComponent(h.addr || "")}&hotel_lat=${encodeURIComponent(h.lat)}&hotel_lon=${encodeURIComponent(h.lon)}">이 숙소로 여러 날 여행 짜기 →</a></div>`;
         }).join("")}</div><p class="lodging-help">카카오맵의 주변 숙소 후보예요. 같은 이름의 숙소인지 확인하고, 예약일·인원을 선택해 각 사이트에서 요금을 확인하세요. 거리 순서이며 가격 순서는 아니에요.</p>`
       : `<p class="lodging-help">${esc({ok:"반경 10km 안에 표시할 숙소가 없어요.", disabled:"현재 숙소 검색을 준비 중이에요.", limit:"오늘 숙소 검색량이 모두 사용됐어요. 내일 다시 확인해 주세요.", no_location:"이 장소에는 위치 정보가 없어요.", unavailable:"숙소 정보를 가져오지 못했어요. 잠시 후 다시 눌러 주세요."}[result.status] || "숙소 정보를 가져오지 못했어요.")}</p>`;
   return `<section class="lodging-panel" data-lodging-panel="${Number(id)}" data-lodging-title="${esc(title)}" data-lodging-course="${course ? "1" : "0"}">
@@ -1887,7 +1935,8 @@ function renderLodgingMaps(){
     if (result?.status !== "ok" || !result.center) return;
     const center = new kakao.maps.LatLng(result.center.lat, result.center.lon);
     const map = new kakao.maps.Map(el, {center, level: 5});
-    map.setDraggable(false); map.setZoomable(false);
+    const live = !matchMedia("(pointer:coarse)").matches;
+    map.setDraggable(live); map.setZoomable(live);
     const bounds = new kakao.maps.LatLngBounds();
     bounds.extend(center);
     const courseStops = el.dataset.lodgingCourse === "1" ? courseLodgingStops() : [];
@@ -1927,7 +1976,13 @@ function renderLodgingMaps(){
       marker.title = names.join(" · ");
     });
     map.setBounds(bounds, 34, 34, 34, 34);
-    const controls = el.closest(".lodging-map-wrap");
+    const controls = el.closest(".lodging-map-stage");
+    controls.classList.toggle("live", live);
+    const pan = controls.querySelector("[data-lodging-pan]");
+    pan.setAttribute("aria-pressed", String(live));
+    pan.textContent = live ? "고정" : "조작";
+    pan.setAttribute("aria-label", live ? "지도 이동과 제스처 확대 끄기" : "지도 이동과 제스처 확대 켜기");
+    pan.title = pan.getAttribute("aria-label");
     const updateControls = () => {
       controls.querySelector('[data-lodging-zoom="in"]').disabled = map.getLevel() <= 1;
       controls.querySelector('[data-lodging-zoom="out"]').disabled = map.getLevel() >= 14;
@@ -1943,6 +1998,7 @@ function updateLodgingPanels(id){
     el.outerHTML = lodgingPanel(el.dataset.lodgingPanel, el.dataset.lodgingTitle, el.dataset.lodgingCourse === "1");
   });
   requestAnimationFrame(renderLodgingMaps);
+  requestAnimationFrame(syncCourseMapVisibility);
 }
 async function loadLodgings(id){
   id = String(id);
@@ -2140,6 +2196,7 @@ function renderCourse(){
       <h2>${esc(d.start.title)}에서 시작하는 반나절</h2>
       <p class="ch-sum">${esc(d.edited ? "직접 바꾼 코스예요. 이동 거리·시간은 다시 계산했어요."
                           : (d.summary || "가까운 곳부터 돌기 좋은 순서로 골랐어요."))}</p>
+      <p class="ch-source-note">운영시간·휴무는 한국관광공사 정보를 참고하며 실제와 다를 수 있어요. 방문 전에 확인해 주세요.</p>
       <div class="ch-meta">
         <span class="m"><b>${all.length}곳</b></span>
         <span class="m">전체 <b>${hm(t.total_min)}</b></span>
@@ -2199,9 +2256,20 @@ function renderCourse(){
   placeMap();
   mapCourse(all);
   requestAnimationFrame(renderLodgingMaps);
+  requestAnimationFrame(syncCourseMapVisibility);
 }
 
 $("#pane").addEventListener("click", async e => {
+  const anchorButton = e.target.closest("[data-lodging-anchor]");
+  if (anchorButton && state.course){
+    const anchor = courseLodgingStops().find(s => String(s.content_id) === anchorButton.dataset.lodgingAnchor);
+    if (!anchor) return;
+    state.course.lodgingAnchorId = String(anchor.content_id);
+    anchorButton.closest(".lodging-panel").outerHTML = lodgingPanel(anchor.content_id, anchor.title, true);
+    requestAnimationFrame(renderLodgingMaps);
+    requestAnimationFrame(syncCourseMapVisibility);
+    return;
+  }
   const fs = e.target.closest("[data-fbs]");
   if (fs && state.last){
     const v = await sendFeedback(state.last.query, null, Number(fs.dataset.fbs));
@@ -2230,16 +2298,6 @@ $("#pane").addEventListener("click", async e => {
   }
 });
 
-$("#pane").addEventListener("change", e => {
-  const picker = e.target.closest("[data-lodging-anchor]");
-  if (!picker || !state.course) return;
-  const anchor = courseLodgingStops().find(s => String(s.content_id) === picker.value);
-  if (!anchor) return;
-  state.course.lodgingAnchorId = String(anchor.content_id);
-  picker.closest(".lodging-panel").outerHTML = lodgingPanel(anchor.content_id, anchor.title, true);
-  requestAnimationFrame(renderLodgingMaps);
-});
-
 async function shareCourse(){
   const d = state.course;
   const url = location.origin + location.pathname + courseUrl(d.id, d.swaps);
@@ -2262,9 +2320,11 @@ async function shareCourse(){
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-external-review]")) return;
+  if (!e.target.closest(".lodging-anchor-select")) document.querySelectorAll(".lodging-anchor-select[open]").forEach(d => { d.open = false; });
   const zoom = e.target.closest("[data-lodging-zoom]");
   const pan = e.target.closest("[data-lodging-pan]");
-  if (zoom || pan){
+  const unlock = e.target.closest("[data-lodging-unlock]");
+  if (zoom || pan || unlock){
     const el = e.target.closest(".lodging-map-wrap")?.querySelector("[data-lodging-map]");
     const entry = el && lodgingMaps.get(el);
     if (!entry) return;
@@ -2273,13 +2333,15 @@ document.addEventListener("click", e => {
       else entry.map.setLevel(Math.max(1, Math.min(14, entry.map.getLevel() + (zoom.dataset.lodgingZoom === "in" ? -1 : 1))), {animate: true});
       entry.updateControls();
     } else {
-      const enabled = !entry.map.getDraggable();
+      const enabled = unlock ? true : !entry.map.getDraggable();
       entry.map.setDraggable(enabled);
       entry.map.setZoomable(enabled);
-      pan.setAttribute("aria-pressed", String(enabled));
-      pan.textContent = enabled ? "고정" : "조작";
-      pan.setAttribute("aria-label", enabled ? "지도 이동과 제스처 확대 끄기" : "지도 이동과 제스처 확대 켜기");
-      pan.title = pan.getAttribute("aria-label");
+      el.closest(".lodging-map-stage").classList.toggle("live", enabled);
+      const button = pan || el.closest(".lodging-map-stage").querySelector("[data-lodging-pan]");
+      button.setAttribute("aria-pressed", String(enabled));
+      button.textContent = enabled ? "고정" : "조작";
+      button.setAttribute("aria-label", enabled ? "지도 이동과 제스처 확대 끄기" : "지도 이동과 제스처 확대 켜기");
+      button.title = button.getAttribute("aria-label");
     }
     return;
   }
@@ -2289,6 +2351,11 @@ document.addEventListener("click", e => {
   if (c){ openCourse(c.dataset.course); return; }
   const d = e.target.closest("[data-detail]");
   if (d) detail(d.dataset.detail);
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const open = document.querySelector(".lodging-anchor-select[open]");
+  if (open){ open.open = false; open.querySelector("summary")?.focus(); }
 });
 $("#f").addEventListener("submit", e => { e.preventDefault(); search(); });
 boot();

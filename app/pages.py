@@ -270,7 +270,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
     ld = "".join('<script type="application/ld+json">' + json.dumps(j, ensure_ascii=False).replace("<", "\\u003c") + '</script>'
                  for j in (jsonld or []))
     links = [("/area", "지역별 주말", "area"), ("/festival", "축제 달력", "festival"),
-             ("/theme", "테마 여행", "theme"), ("/", "말로 찾기", "home")]
+             ("/theme", "테마 여행", "theme"), ("/trip", "여러 날 여행", "trip"), ("/", "말로 찾기", "home")]
     navh = "".join(f'<a href="{h}" class="{k} {"on" if k == nav else ""}">{t}</a>' for h, t, k in links)
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 {GA}<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -287,7 +287,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
 <nav aria-label="둘러보기">{navh}</nav><a class="feedback-nav" href="/contact?source={quote(path)}">✎ 의견 보내기</a></header></div>
 <main class="wrap">{with_mid_ad(body)}<div class="adfit" id="adSlot" aria-label="광고">{AD_INS}</div></main>
 <div class="adrail" id="adRail" aria-label="광고"></div>
-<div class="wrap"><section class="feedback-band"><div><h2>불편한 점이나 여행 아이디어가 있나요?</h2><p>찾기 어려운 장소와 아쉬웠던 기능을 알려 주세요.</p></div><a href="/contact?source={quote(path)}">문의·개선 제안 보내기 →</a></section><footer><nav><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a><a href="/">말로 찾기</a><a href="/contact?source={quote(path)}">문의·개선 제안</a></nav>
+<div class="wrap"><section class="feedback-band"><div><h2>불편한 점이나 여행 아이디어가 있나요?</h2><p>찾기 어려운 장소와 아쉬웠던 기능을 알려 주세요.</p></div><a href="/contact?source={quote(path)}">문의·개선 제안 보내기 →</a></section><footer><nav><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a><a href="/trip">여러 날 여행</a><a href="/">말로 찾기</a><a href="/contact?source={quote(path)}">문의·개선 제안</a></nav>
 <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
 날씨는 기상청 단기·중기예보, 혼잡 예상은 한국관광공사 관광지 집중률 예측입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
 만든 사람 9seebird</footer></div>
@@ -320,7 +320,7 @@ COLS = ("p.content_id, p.title, p.addr, p.image_url, p.area_code, p.content_type
 
 def cached(kind_key, build):
     """완성된 HTML 을 한 시간 캐시 (같은 시간대엔 DB 를 다시 안 읽는다)."""
-    key = cache.make_key("page", v="seo-20261203", k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
+    key = cache.make_key("page", v="trip-20261203", k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
     with connect() as conn:
         hit = cache.get(conn, "page", key)
         if hit:
@@ -774,7 +774,7 @@ def place_page(cid: int):
 def sitemap():
     def build(conn):
         t = today()
-        urls = [("/", "daily", "1.0"), ("/area", "daily", "0.8"), ("/theme", "weekly", "0.7")]
+        urls = [("/", "daily", "1.0"), ("/trip", "weekly", "0.8"), ("/area", "daily", "0.8"), ("/theme", "weekly", "0.7")]
         n = {r["area_code"]: r["n"] for r in conn.execute(
             f"SELECT p.area_code, count(*) n FROM places p WHERE {INDEXABLE_PLACE_SQL} GROUP BY p.area_code",
             {"today": t}).fetchall()}

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>if(location.hostname==='trip.trendkit.app'){const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-J0SPX7FT4J';document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config','G-J0SPX7FT4J')}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>숙소 기준 1~3일 여행 일정 — 반나절</title>
+<meta name="description" content="숙소와 여행 날짜를 고르면 한국관광공사 관광정보로 날짜별 여행 장소와 동선을 살펴볼 수 있습니다.">
+<meta property="og:title" content="숙소 기준 여러 날 여행 — 반나절">
+<meta property="og:description" content="숙소와 날짜를 골라 1~3일 방문 순서를 살펴보고 수정해 보세요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://trip.trendkit.app/trip">
+<link rel="canonical" href="https://trip.trendkit.app/trip">
+<meta name="theme-color" content="#087f83">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--bg:#f5fbfd;--paper:#fff;--ink:#16303a;--muted:#58717e;--line:#d7e8ed;--accent:#087f83;--soft:#def5f2;--blue:#e5f2ff;--warm:#b94b1e;--shadow:0 8px 26px rgba(20,74,91,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d24;--paper:#192b33;--ink:#f1f9fa;--muted:#a8c2c8;--line:#33525c;--accent:#59dfd3;--soft:#163e42;--blue:#203b55;--warm:#ffb077;--shadow:0 8px 26px rgba(0,0,0,.3)}}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{margin:0;background:linear-gradient(180deg,#e8f8ff,var(--bg) 420px);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;word-break:keep-all}
+@media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,#142c37,var(--bg) 420px)}}
+button,input{font:inherit}button{cursor:pointer;color:inherit}a{color:inherit}.wrap{max-width:1040px;margin:auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px}header a{text-decoration:none}header .brand{font-size:18px;font-weight:800}header nav{display:flex;gap:7px}header nav a{padding:7px 10px;border-radius:9px;color:var(--muted);font-size:13px}header nav a:hover{background:var(--soft);color:var(--accent)}
+.hero{padding:25px 0 14px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800}.hero h1{margin:7px 0 9px;font-size:clamp(27px,4vw,40px);line-height:1.2;letter-spacing:-.04em}.hero p{max-width:650px;color:var(--muted);margin:0}
+.source-note{margin:16px 0 0;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--muted);font-size:12.5px}
+.planner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;margin:22px 0 30px}.panel{min-width:0;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:var(--shadow)}.panel.wide{grid-column:1/-1}.panel h2{margin:0 0 5px;font-size:18px}.panel p.hint{margin:0 0 15px;color:var(--muted);font-size:13px}
+label.field{display:block;font-size:13px;font-weight:700}.field input{display:block;width:100%;min-width:0;margin-top:7px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}.field input:focus{outline:2px solid var(--accent);outline-offset:1px}.search-row{display:flex;align-items:flex-end;gap:8px}.search-row .field{flex:1;min-width:0}.primary,.secondary{border:0;border-radius:11px;padding:11px 16px;font-weight:800}.primary{background:var(--accent);color:#fff}.secondary{border:1px solid var(--line);background:var(--paper)}.primary:hover{filter:brightness(.92)}.secondary:hover{border-color:var(--accent)}button:disabled{opacity:.55;cursor:default}
+.hotel-results{display:grid;gap:7px;margin-top:10px;max-height:230px;overflow:auto}.hotel-choice{display:flex;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);text-align:left}.hotel-choice:hover{border-color:var(--accent);background:var(--soft)}.hotel-choice b{display:block;font-size:13.5px}.hotel-choice small{display:block;color:var(--muted);font-size:11.5px}.hotel-choice strong{color:var(--accent);white-space:nowrap;font-size:12px}.selected-hotel{margin-top:12px;padding:12px;border-radius:11px;background:var(--soft);font-size:13px}.selected-hotel b{display:block}.selected-hotel small{color:var(--muted)}
+.two-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice-set{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.choice{border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:8px 12px;font-size:13px;font-weight:700}.choice[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);color:var(--accent)}.field-title{margin:17px 0 0;font-size:13px;font-weight:800}.form-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.form-actions .primary{padding:13px 20px}.form-actions small{color:var(--muted)}
+.error{color:#b91c1c;font-size:13px;margin:10px 0 0}.result{margin:8px 0 60px}.result[hidden]{display:none}.result-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:16px}.result-head h2{font-size:24px;margin:0}.result-head p{color:var(--muted);margin:4px 0 0;font-size:13px}.result-actions{display:flex;gap:7px;flex-wrap:wrap}.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 12px}.tabs button{flex:none;border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:9px 15px;font-weight:800}.tabs button[aria-selected="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.day-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px}.map-stage{position:sticky;top:12px;align-self:start}.mapbox{height:410px;border:1px solid var(--line);border-radius:15px;overflow:hidden;overflow:clip!important;background:var(--soft)}.map-controls{position:absolute;z-index:5;right:9px;top:9px;display:grid;gap:5px}.map-controls button{min-width:38px;min-height:36px;padding:5px 7px;border:1px solid var(--line);border-radius:9px;background:var(--paper);box-shadow:var(--shadow);font-weight:800}.map-shield{display:none}.map-pin{display:grid;place-items:center;min-width:26px;height:26px;border:2px solid #fff;border-radius:50%;background:var(--warm);color:#fff;font-size:12px;font-weight:800;box-shadow:0 2px 8px #0004}.map-pin.hotel{min-width:37px;background:var(--accent)}.map-caption{margin:6px 0 0;color:var(--muted);font-size:12px}
+.day-summary{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.day-summary h3{margin:0;font-size:18px}.day-summary span{color:var(--muted);font-size:12px}.stop-list{display:grid;gap:9px}.stop-card{display:flex;gap:11px;padding:11px;border:1px solid var(--line);border-radius:13px;background:var(--paper)}.stop-card img,.stop-photo{width:70px;height:70px;flex:none;border-radius:9px;object-fit:cover;background:var(--soft)}.stop-content{min-width:0;flex:1}.stop-top{color:var(--accent);font-size:12px;font-weight:800}.stop-card h4{font-size:15px;margin:2px 0}.stop-card p{font-size:12px;color:var(--muted);margin:0 0 5px}.stop-card .note{color:var(--warm)}.stop-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.stop-actions button,.stop-actions a{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--paper);font-size:12px;font-weight:700;text-decoration:none}.stop-actions button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--soft)}.stop-actions button:hover,.stop-actions a:hover{border-color:var(--accent)}.day-foot{margin-top:11px;padding:12px;border-radius:11px;background:var(--blue);font-size:12.5px}.day-foot p{margin:0 0 5px}.day-foot p:last-child{margin:0}.day-foot button{margin-top:8px}.empty-note{padding:16px;border:1px dashed var(--line);border-radius:11px;color:var(--muted)}
+.trip-ad{display:flex;justify-content:center;align-items:center;position:relative;min-height:120px;margin:42px auto 24px;padding-top:17px}.trip-ad::before{content:"광고";position:absolute;top:0;left:0;color:var(--muted);font-size:10px}.trip-ad[data-ad-state="too-narrow"]{display:none}
+footer{padding:30px 0 45px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}footer a{color:var(--accent)}
+@media(max-width:720px){.planner{grid-template-columns:1fr}.panel.wide{grid-column:auto}.day-layout{grid-template-columns:1fr}.map-stage{position:relative;top:0}.mapbox{height:260px}.result-head{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.wrap{padding:0 15px}.panel{padding:16px}.hero{padding-top:15px}.search-row{align-items:stretch;flex-direction:column}.search-row .primary{width:100%}.form-actions .primary{width:100%}.stop-card img,.stop-photo{width:58px;height:58px}.mapbox{height:235px}}
+@media(max-width:400px){.trip-ad{width:calc(100% + 30px);margin-left:-15px;margin-right:-15px}}
+@media(pointer:coarse){.map-shield{display:flex;position:absolute;z-index:4;inset:0;align-items:flex-end;justify-content:center;padding-bottom:10px;border:0;background:transparent;touch-action:pan-y}.map-shield span{border-radius:999px;padding:5px 10px;background:#0009;color:#fff;font-size:12px}.map-stage.live .map-shield{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="/">◒ 반나절</a><nav><a href="/">말로 찾기</a><a href="/contact">의견 보내기</a></nav></header>
+<main>
+  <section class="hero"><span class="eyebrow">숙소 기준 여행</span><h1>숙소를 정했다면,<br>하루하루 동선을 살펴보세요</h1><p>숙소 근처의 관광지·식사·카페를 날짜별로 묶고, 마음에 드는 장소를 고정하거나 바꿀 수 있어요.</p>
+    <div class="source-note">한국관광공사 관광정보를 참고합니다. 운영시간·휴무·행사 일정은 실제와 다를 수 있으니 방문 전 장소에 확인해 주세요. 이동 시간은 직선거리 기반의 어림값입니다.</div></section>
+  <section class="planner" aria-label="여행 조건">
+    <div class="panel"><h2>1. 숙소 선택</h2><p class="hint">예약한 숙소 이름을 찾아 선택하세요. 예약 내역을 연결하거나 가격을 가져오지는 않아요.</p>
+      <form id="hotelForm" class="search-row"><label class="field">숙소명 또는 지역과 숙소명<input id="hotelQuery" type="search" minlength="2" maxlength="80" placeholder="예: 강릉 씨마크호텔" required></label><button class="primary" type="submit">숙소 찾기</button></form>
+      <div id="hotelResults" class="hotel-results" aria-live="polite"></div><div id="selectedHotel" class="selected-hotel" hidden></div></div>
+    <div class="panel"><h2>2. 여행 날짜와 시간</h2><p class="hint">처음·마지막 날의 시간을 알려 주면 일정에 맞는 장소만 넣어요.</p>
+      <label class="field">시작 날짜<input id="startDate" type="date" required></label><div class="field-title">여행 일수</div><div class="choice-set" id="days"><button type="button" class="choice" data-days="1" aria-pressed="false">당일</button><button type="button" class="choice" data-days="2" aria-pressed="true">1박 2일</button><button type="button" class="choice" data-days="3" aria-pressed="false">2박 3일</button></div>
+      <div class="two-fields" style="margin-top:11px"><label class="field">첫날 시작<input id="arrival" type="time" value="10:00" required></label><label class="field">마지막 날 마침<input id="departure" type="time" value="18:00" required></label></div><p class="hint" style="margin:12px 0 0">중간 날은 09:30~19:00 기준 · 자동차 이동 어림</p></div>
+    <div class="panel wide"><h2>3. 여행 취향</h2><p class="hint">선택한 조건은 장소 후보의 순위와 확인 안내에 반영해요.</p>
+      <div class="field-title">누구와 떠나나요? <small style="color:var(--muted);font-weight:500">여러 개 선택 가능</small></div>
+      <div class="choice-set" id="companions"><button type="button" class="choice" data-value="solo" aria-pressed="false">혼자</button><button type="button" class="choice" data-value="partner" aria-pressed="false">연인과</button><button type="button" class="choice" data-value="friends" aria-pressed="false">친구와</button><button type="button" class="choice" data-value="kids" aria-pressed="false">아이와</button><button type="button" class="choice" data-value="pet" aria-pressed="false">반려견과</button></div>
+      <div class="field-title">어떤 여행이 좋아요?</div><div class="choice-set" id="styles"><button type="button" class="choice" data-value="nature" aria-pressed="false">자연·산책</button><button type="button" class="choice" data-value="culture" aria-pressed="false">문화·역사</button><button type="button" class="choice" data-value="photo" aria-pressed="false">풍경·사진</button><button type="button" class="choice" data-value="activity" aria-pressed="false">체험·활동</button><button type="button" class="choice" data-value="food" aria-pressed="false">먹거리</button></div>
+      <div class="field-title">하루 일정 속도</div><div class="choice-set" id="pace"><button type="button" class="choice" data-value="relaxed" aria-pressed="false">여유롭게 · 최대 3곳</button><button type="button" class="choice" data-value="balanced" aria-pressed="true">적당히 · 최대 4곳</button><button type="button" class="choice" data-value="full" aria-pressed="false">알차게 · 최대 5곳</button></div>
+      <div class="form-actions" style="margin-top:20px"><button type="button" id="generate" class="primary">날짜별 일정 만들기</button><button type="button" id="loadSaved" class="secondary" hidden>이 기기에 저장한 일정 보기</button><button type="button" id="deleteSaved" class="secondary" hidden>저장한 일정 지우기</button><small>로그인 없이 사용할 수 있어요.</small></div><p id="formError" class="error" role="alert" hidden></p></div>
+  </section>
+  <section id="result" class="result" hidden aria-live="polite"><div class="result-head"><div><span class="eyebrow">날짜별 여행 계획</span><h2 id="resultTitle"></h2><p id="resultNotice"></p></div><div class="result-actions"><button id="savePlan" class="secondary" type="button">이 기기에 저장</button><button id="sharePlan" class="secondary" type="button">일정 공유</button></div></div>
+    <div id="dayTabs" class="tabs" role="tablist" aria-label="여행 날짜"></div><div class="day-layout"><div class="map-stage" id="mapStage"><div id="tripMap" class="mapbox" aria-label="선택한 날짜의 숙소와 방문 장소 지도"></div><button type="button" class="map-shield" id="mapShield" aria-label="지도 움직이기"><span>지도를 누르면 움직일 수 있어요</span></button><div class="map-controls"><button id="mapZoomIn" type="button" aria-label="지도 확대">＋</button><button id="mapZoomOut" type="button" aria-label="지도 축소">－</button><button id="mapFit" type="button" aria-label="지도 전체 보기">전체</button><button id="mapLock" type="button" aria-label="지도 고정">고정</button></div><p class="map-caption">청록색은 숙소 · 주황색은 방문 순서 · 선은 도로 경로가 아닌 직선 안내</p></div><div><div id="daySummary" class="day-summary"></div><div id="stopList" class="stop-list"></div><div id="dayFoot" class="day-foot"></div></div></div></section>
+  <div id="tripAdHost"></div>
+</main><footer>관광정보 출처: 한국관광공사 TourAPI. 운영시간·휴무·행사 일정은 변경될 수 있습니다. <a href="/contact">정보 오류 알려주기</a> · <a href="/">반나절 찾기</a></footer>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state = {hotel:null,plan:null,spec:null,day:0,pinned:{},map:null,overlays:[],line:null,bounds:null,mapKey:"",mapFailed:false};
+const STORE = 'banajeol.trip.v1';
+const track = (name, data={}) => { if(typeof gtag==='function')gtag('event',name,data); };
+const today = new Date(); const kstDate = d => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const localDate = kstDate(today);
+$('#startDate').min = localDate; $('#startDate').max = kstDate(new Date(today.getTime() + 365*86400000)); $('#startDate').value = localDate;
+function error(message){ const el=$('#formError'); el.textContent=message; el.hidden=!message; }
+function selected(group){ return [...document.querySelectorAll(`#${group} .choice[aria-pressed="true"]`)].map(b=>b.dataset.value); }
+function setChoices(group, values){ document.querySelectorAll(`#${group} .choice`).forEach(b=>b.setAttribute('aria-pressed',String(values.includes(b.dataset.value||b.dataset.days)))); }
+document.querySelectorAll('#companions .choice,#styles .choice').forEach(b=>b.addEventListener('click',()=>b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))));
+document.querySelectorAll('#pace .choice').forEach(b=>b.addEventListener('click',()=>setChoices('pace',[b.dataset.value])));
+document.querySelectorAll('#days .choice').forEach(b=>b.addEventListener('click',()=>setChoices('days',[b.dataset.days])));
+function chooseHotel(h){
+  const lat=Number(h.lat),lon=Number(h.lon);
+  if (!h.name || !Number.isFinite(lat) || !Number.isFinite(lon) || lat<33 || lat>39 || lon<124 || lon>132) return;
+  state.hotel={name:String(h.name).slice(0,100),addr:String(h.addr||'').slice(0,150),lat,lon};
+  $('#selectedHotel').hidden=false; $('#selectedHotel').innerHTML=`<b>선택한 숙소 · ${esc(state.hotel.name)}</b><small>${esc(state.hotel.addr)}</small>`;
+  $('#hotelResults').innerHTML=''; $('#hotelQuery').value=state.hotel.name; error('');
+}
+$('#hotelForm').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('#hotelQuery').value.trim();if(q.length<2)return;
+  const target=$('#hotelResults'); target.textContent='숙소를 찾는 중…';
+  try{const r=await fetch(`/api/trip/hotels?q=${encodeURIComponent(q)}`);const d=await r.json();if(!r.ok)throw Error(d.detail||'검색 실패');
+    if(d.status!=='ok'){target.textContent={disabled:'숙소 검색을 준비 중이에요.',limit:'오늘 숙소 검색량을 모두 사용했어요.',unavailable:'숙소 검색이 잠시 어렵습니다.'}[d.status]||'숙소 검색이 어렵습니다.';return;}
+    target.innerHTML=d.items.length?d.items.map((h,i)=>`<button type="button" class="hotel-choice" data-hotel="${i}"><span><b>${esc(h.name)}</b><small>${esc(h.addr)}</small></span><strong>선택</strong></button>`).join(''):'일치하는 숙소가 없어요. 지역명을 함께 적어 다시 찾아보세요.';
+    target.querySelectorAll('[data-hotel]').forEach(b=>b.addEventListener('click',()=>chooseHotel(d.items[Number(b.dataset.hotel)])));
+  }catch{target.textContent='숙소를 찾지 못했어요. 잠시 후 다시 시도해 주세요.';}
+});
+function spec(){return {hotel:state.hotel,start_date:$('#startDate').value,days:Number(document.querySelector('#days [aria-pressed="true"]')?.dataset.days||2),arrival_time:$('#arrival').value,departure_time:$('#departure').value,companions:selected('companions'),styles:selected('styles'),pace:selected('pace')[0]||'balanced'};}
+function applySpec(s){chooseHotel(s.hotel||{});$('#startDate').value=s.start_date||localDate;setChoices('days',[String(s.days||2)]);$('#arrival').value=s.arrival_time||'10:00';$('#departure').value=s.departure_time||'18:00';setChoices('companions',s.companions||[]);setChoices('styles',s.styles||[]);setChoices('pace',[s.pace||'balanced']);}
+function revealAd(){
+  const host=$('#tripAdHost');if(host.dataset.ready)return;host.dataset.ready='1';
+  host.innerHTML='<div class="adfit trip-ad" aria-label="광고"><ins class="kakao_ad_area" style="display:block;max-width:100%" data-ad-unit="DAN-30fMubWb77Sswjvi" data-m-unit="DAN-05aYFOoiSIa6Ch4w" data-ad-width="728" data-ad-height="90"></ins></div>';
+  const script=document.createElement('script');script.src='/adfit.js?v=20261203';document.body.appendChild(script);
+}
+async function makePlan(options={}){
+  const s=options.spec||spec(); if(!s.hotel){error('먼저 숙소를 찾아 선택해 주세요.');return;}
+  if(!s.start_date||!Number.isInteger(s.days)||s.days<1||s.days>3){error('시작 날짜와 1~3일의 여행 일수를 확인해 주세요.');return;}
+  if(s.days===1&&s.arrival_time>=s.departure_time){error('하루 여행은 마치는 시각이 시작 시각보다 늦어야 해요.');return;}
+  error('');const btn=$('#generate');btn.disabled=true;btn.textContent='일정을 짜는 중…';
+  try{const r=await fetch('/api/trip/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...s,fixed_days:options.fixed_days||null,pinned_ids:options.pinned_ids||[],excluded_ids:options.excluded_ids||[]})});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'일정을 만들지 못했어요.');
+    state.spec=s;state.plan=d;state.day=Math.min(options.day??0,d.days.length-1);if(!options.preservePins)state.pinned={};$('#savePlan').textContent='이 기기에 저장';$('#sharePlan').textContent='일정 공유';renderPlan();revealAd();
+    track('trip_plan_completed',{trip_days:s.days,trip_mode:options.fixed_days?'edited_or_loaded':'new'});
+    if(!options.stay)$('#result').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){error(e.message||'일정을 만들지 못했어요.');}finally{btn.disabled=false;btn.textContent='날짜별 일정 만들기';}
+}
+$('#generate').onclick=()=>makePlan();
+function renderPlan(){
+  if(!state.plan)return;$('#result').hidden=false;
+  $('#resultTitle').textContent=`${state.spec.hotel.name} 기준 ${state.spec.days}일 여행`;
+  $('#resultNotice').textContent=state.plan.notice;
+  $('#dayTabs').innerHTML=state.plan.days.map((day,i)=>`<button type="button" role="tab" data-day="${i}" aria-selected="${i===state.day}" aria-controls="stopList">Day ${i+1} · ${day.date.slice(5).replace('-','/')}</button>`).join('');
+  $('#dayTabs').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{state.day=Number(b.dataset.day);renderPlan();});
+  const day=state.plan.days[state.day];const pinned=new Set(state.pinned[state.day]||[]);
+  $('#daySummary').innerHTML=`<h3>Day ${state.day+1} · ${esc(day.date)}</h3><span>${esc(day.start)} 시작 → ${esc(day.finish)} 숙소 도착 · ${day.stops.length}곳</span>`;
+  $('#stopList').innerHTML=day.stops.length?day.stops.map((p,i)=>{
+    const photo=p.image&&/^https?:\/\//.test(p.image)?`<img src="${esc(p.image)}" alt="" loading="lazy">`:'<div class="stop-photo" aria-hidden="true"></div>';
+    const type={12:'관광지',14:'문화시설',15:'축제',28:'레포츠',39:p.slot==='cafe'?'카페':'식사'}[p.type]||'장소';
+    return `<article class="stop-card">${photo}<div class="stop-content"><div class="stop-top">${i+1}. ${esc(p.arrive)}~${esc(p.leave)} · ${type}</div><h4>${esc(p.title)}</h4><p>${esc(p.addr)} · ${p.leg_min ? `앞 장소에서 차로 약 ${p.leg_min}분` : '앞 장소와 매우 가까움'}</p><p>${esc(p.reason)}</p>${p.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}<div class="stop-actions"><button type="button" data-pin="${p.content_id}" aria-pressed="${pinned.has(p.content_id)}">${pinned.has(p.content_id)?'✓ 고정됨':'이 장소 고정'}</button><button type="button" data-replace="${p.content_id}">이 장소 바꾸기</button><a href="https://map.kakao.com/link/map/${encodeURIComponent(p.title)},${p.lat},${p.lon}" target="_blank" rel="noopener noreferrer">카카오맵 ↗</a></div></div></article>`;
+  }).join(''):'<div class="empty-note">이 날짜와 시간에 맞는 장소를 찾지 못했어요. 시작·마침 시각이나 여행 속도를 바꿔 보세요.</div>';
+  $('#dayFoot').innerHTML=`<p>${day.return_min ? `숙소로 돌아가는 시간 약 <b>${day.return_min}분</b>까지 포함했어요.` : '마지막 장소가 숙소와 매우 가까워요.'} 실제 도로 이동 시간은 카카오맵에서 다시 확인해 주세요.</p>${day.notes.map(n=>`<p>• ${esc(n)}</p>`).join('')}<button type="button" class="secondary" id="reroll">${state.day+1}일 차 다시 짜기</button>`;
+  $('#stopList').querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.pin);const ids=new Set(state.pinned[state.day]||[]);ids.has(id)?ids.delete(id):ids.add(id);state.pinned[state.day]=[...ids];renderPlan();});
+  $('#stopList').querySelectorAll('[data-replace]').forEach(b=>b.onclick=()=>replanDay(Number(b.dataset.replace)));
+  $('#reroll').onclick=()=>replanDay(null);
+  renderMap();
+}
+async function replanDay(replaceId){
+  const index=state.day,day=state.plan.days[index];
+  if(replaceId!=null)state.pinned[index]=(state.pinned[index]||[]).filter(id=>id!==replaceId);
+  const pinned=replaceId==null?state.pinned[index]||[]:day.stops.map(s=>s.content_id).filter(id=>id!==replaceId);
+  const fixed=state.plan.days.map((d,i)=>i===index?null:d.stops.map(s=>s.content_id));
+  const excluded=replaceId==null?day.stops.map(s=>s.content_id).filter(id=>!pinned.includes(id)):[replaceId];
+  await makePlan({spec:state.spec,fixed_days:fixed,pinned_ids:pinned,excluded_ids:excluded,day:index,preservePins:true,stay:true});
+}
+function encodePlan(data){const bytes=new TextEncoder().encode(JSON.stringify(data));let text='';bytes.forEach(b=>{text+=String.fromCharCode(b)});return btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function decodePlan(value){const bytes=Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes));}
+function snapshot(){return {spec:state.spec,fixed_days:state.plan.days.map(d=>d.stops.map(s=>s.content_id))};}
+$('#savePlan').onclick=()=>{try{localStorage.setItem(STORE,JSON.stringify(snapshot()));$('#loadSaved').hidden=false;$('#deleteSaved').hidden=false;$('#savePlan').textContent='✓ 저장했어요';track('trip_plan_saved',{trip_days:state.spec.days});}catch{alert('이 브라우저에 저장하지 못했어요.');}};
+$('#loadSaved').onclick=()=>{try{const data=JSON.parse(localStorage.getItem(STORE));applySpec(data.spec);makePlan({spec:data.spec,fixed_days:data.fixed_days});}catch{error('저장한 일정을 읽지 못했어요.');}};
+$('#deleteSaved').onclick=()=>{if(!confirm('이 기기에 저장한 일정을 지울까요?'))return;try{localStorage.removeItem(STORE);$('#loadSaved').hidden=true;$('#deleteSaved').hidden=true;$('#savePlan').textContent='이 기기에 저장';}catch{error('저장한 일정을 지우지 못했어요.');}};
+$('#sharePlan').onclick=async()=>{const url=`${location.origin}/trip?plan=${encodePlan(snapshot())}`;try{if(navigator.share){await navigator.share({title:'숙소 기준 여행 일정',url});track('trip_plan_shared',{trip_days:state.spec.days});return;}await navigator.clipboard.writeText(url);$('#sharePlan').textContent='✓ 링크 복사됨';track('trip_plan_shared',{trip_days:state.spec.days});}catch(e){if(e.name!=='AbortError')prompt('아래 주소를 복사해 주세요.',url);}};
+function clearMap(){state.overlays.forEach(o=>o.setMap(null));state.overlays=[];if(state.line){state.line.setMap(null);state.line=null;}}
+function mapInteraction(on){if(!state.map)return;state.map.setDraggable(on);state.map.setZoomable(on);$('#mapStage').classList.toggle('live',on);$('#mapLock').textContent=on?'고정':'조작';$('#mapLock').setAttribute('aria-label',on?'지도 고정':'지도 움직이기');}
+$('#mapShield').onclick=()=>mapInteraction(true);$('#mapLock').onclick=()=>mapInteraction(!state.map?.getDraggable());
+$('#mapZoomIn').onclick=()=>state.map?.setLevel(Math.max(1,state.map.getLevel()-1));$('#mapZoomOut').onclick=()=>state.map?.setLevel(Math.min(14,state.map.getLevel()+1));$('#mapFit').onclick=()=>{if(state.map&&state.bounds)state.map.setBounds(state.bounds,30,30,30,30)};
+function renderMap(){
+  if(!state.plan)return;
+  if(!state.mapKey||state.mapFailed||!window.kakao?.maps){$('#mapStage').hidden=true;return;}
+  $('#mapStage').hidden=false;
+  if(!state.map){state.map=new kakao.maps.Map($('#tripMap'),{center:new kakao.maps.LatLng(state.spec.hotel.lat,state.spec.hotel.lon),level:6});mapInteraction(!matchMedia('(pointer:coarse)').matches)}
+  state.map.relayout();clearMap();const bounds=new kakao.maps.LatLngBounds(),day=state.plan.days[state.day];
+  const pin=(lat,lon,label,cls)=>{const pos=new kakao.maps.LatLng(lat,lon),el=document.createElement('span');el.className=`map-pin ${cls}`;el.textContent=label;state.overlays.push(new kakao.maps.CustomOverlay({map:state.map,content:el,position:pos,xAnchor:.5,yAnchor:.5,zIndex:3}));bounds.extend(pos)};
+  const hotel=state.spec.hotel;pin(hotel.lat,hotel.lon,'숙소','hotel');day.stops.forEach((s,i)=>pin(s.lat,s.lon,String(i+1),''));
+  if(day.stops.length){state.line=new kakao.maps.Polyline({path:[hotel,...day.stops,hotel].map(p=>new kakao.maps.LatLng(p.lat,p.lon)),strokeWeight:3,strokeColor:'#b94b1e',strokeOpacity:.8,strokeStyle:'shortdash'});state.line.setMap(state.map)}
+  state.bounds=bounds;state.map.setBounds(bounds,30,30,30,30);
+}
+async function boot(){
+  try{if(localStorage.getItem(STORE)){$('#loadSaved').hidden=false;$('#deleteSaved').hidden=false;}}catch{}
+  const p=new URLSearchParams(location.search);
+  if(p.has('hotel_name'))chooseHotel({name:p.get('hotel_name'),addr:p.get('hotel_addr'),lat:p.get('hotel_lat'),lon:p.get('hotel_lon')});
+  try{const cfg=await (await fetch('/api/config')).json();state.mapKey=cfg.kakao_js_key||'';if(state.mapKey){const script=document.createElement('script');script.src=`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(state.mapKey)}&autoload=false`;script.onload=()=>kakao.maps.load(renderMap);script.onerror=()=>{state.mapFailed=true;renderMap()};document.head.appendChild(script)}}catch{state.mapFailed=true}
+  if(p.has('plan')){try{if(p.get('plan').length>5000)throw Error();const saved=decodePlan(p.get('plan'));applySpec(saved.spec);makePlan({spec:saved.spec,fixed_days:saved.fixed_days});}catch{error('공유된 일정 주소를 읽지 못했어요.')}}
+}
+boot();
+</script>
+</body>
+</html>

@@ -84,6 +84,7 @@ class SeoPageTests(unittest.TestCase):
         root = ET.fromstring(source)
         urls = [el.text for el in root.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
         self.assertIn(f"{pages.SITE}/area/seoul/places/1", urls)
+        self.assertIn(f"{pages.SITE}/trip", urls)
         self.assertNotIn(f"{pages.SITE}/festival", urls)
         self.assertNotIn(f"{pages.SITE}/lab", urls)
         self.assertEqual(len([u for u in urls if "/festival/" in u]), 3)
