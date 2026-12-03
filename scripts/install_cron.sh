@@ -38,4 +38,4 @@ echo "  등록된 줄   : $LINE"
 echo
 docker info >/dev/null 2>&1 || echo "주의: 이 계정으로 docker 를 못 씁니다. sudo usermod -aG docker \$USER 후 다시 로그인하세요."
 echo "확인:        crontab -l"
-echo "바로 한 번:  bash $ROOT/scripts/daily_collect.sh && tail -n 40 $ROOT/logs/collect_\$(TZ=Asia/Seoul date +%Y%m%d).log"
+echo "실행 로그:  tail -n 40 $ROOT/logs/collect_\$(TZ=Asia/Seoul date +%Y%m%d).log"

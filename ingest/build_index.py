@@ -1,7 +1,7 @@
 """청킹 + 임베딩 + 저장.
 
   * overview 가 있는 장소만 대상
-  * 이미 같은 모델로 만들어 둔 벡터가 있고 overview 가 안 바뀌었으면 건너뛴다
+  * 이미 같은 모델로 만든 벡터가 상세정보의 마지막 수집보다 새로우면 건너뛴다
   * 모델을 바꿔 다시 돌리면 그 모델 이름으로 한 벌 더 쌓인다 (실험 비교용)
 
     docker compose run --rm ingest python -m ingest.build_index
@@ -22,7 +22,8 @@ FROM places p
 WHERE p.overview IS NOT NULL AND length(p.overview) > 0
   AND (%(rebuild)s OR NOT EXISTS (
         SELECT 1 FROM chunks c
-        WHERE c.content_id = p.content_id AND c.model = %(model)s))
+        WHERE c.content_id = p.content_id AND c.model = %(model)s
+          AND (p.fetched_at IS NULL OR c.created_at >= p.fetched_at)))
 ORDER BY p.priority, p.content_id
 """
 

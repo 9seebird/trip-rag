@@ -35,9 +35,11 @@ ON CONFLICT (content_id) DO UPDATE SET
   priority = EXCLUDED.priority,
   ldong_regn = coalesce(EXCLUDED.ldong_regn, places.ldong_regn),
   ldong_sgg  = coalesce(EXCLUDED.ldong_sgg, places.ldong_sgg),
-  -- 원본이 갱신됐으면 상세를 다시 받아야 한다
+  -- 원본이 갱신됐으면 상세와 소개정보를 다시 받아야 한다
   detail_status = CASE WHEN places.list_modified IS DISTINCT FROM EXCLUDED.list_modified
                        THEN 'pending' ELSE places.detail_status END,
+  intro_status = CASE WHEN places.list_modified IS DISTINCT FROM EXCLUDED.list_modified
+                     THEN 'pending' ELSE places.intro_status END,
   list_modified = EXCLUDED.list_modified
 """
 
@@ -116,7 +118,7 @@ def main():
     types = [int(t) for t in args.types.split(",") if t.strip()] or list(CONTENT_TYPES)
 
     with connect() as conn:
-        total_saved = 0
+        total_saved, failed = 0, False
         for ctype in types:
             name, priority = CONTENT_TYPES.get(ctype, (str(ctype), 5))
             page, saved, total = 1, 0, None
@@ -132,10 +134,15 @@ def main():
                     # 0 이 아닌 종료코드 → daily.py 가 이 지역 목록을 '덜 받음' 으로 남겨 다음 날 다시 받는다
                     raise SystemExit(2)
                 if total is None:
+                    if "totalCount" not in body:
+                        raise RuntimeError(f"{ctype} 목록 응답에 totalCount가 없습니다")
                     total = int(body.get("totalCount") or 0)
                     print(f"[{ctype} {name}] 총 {total}건")
                 rows = items(body)
                 if not rows:
+                    if total and (page - 1) * args.rows < total:
+                        print(f"  ! {page}쪽이 비어 있어 {ctype} 목록을 끝까지 확인하지 못했습니다")
+                        failed = True
                     break
                 with conn.cursor() as cur:
                     for it in rows:
@@ -144,7 +151,11 @@ def main():
                             saved += 1
                         except Exception as e:
                             print(f"  ! {it.get('contentid')} {it.get('title')}: {e}")
+                            failed = True
                 print(f"  {saved}/{total}")
+                if len(rows) < args.rows and page * args.rows < total:
+                    print(f"  ! {page}쪽이 예상보다 짧아 {ctype} 목록을 끝까지 확인하지 못했습니다")
+                    failed = True
                 if saved >= total or len(rows) < args.rows:
                     break
                 page += 1
@@ -154,6 +165,8 @@ def main():
         print(f"\n합계 {total_saved}건 저장")
         for r in conn.execute("SELECT * FROM ingest_progress").fetchall():
             print("  ", dict(r))
+        if failed:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

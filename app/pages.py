@@ -113,6 +113,13 @@ def https(u):
     return re.sub(r"^http://", "https://", u or "")
 
 
+def review_urls(title, addr):
+    """장소명과 주소로 외부 검색을 연다. 외부 후기를 수집하거나 평점을 만들지 않는다."""
+    parts = [str(x).strip() for x in (title, addr) if x and str(x).strip()]
+    return (f"https://search.naver.com/search.naver?query={quote(' '.join(parts) + ' 후기', safe='')}",
+            f"https://www.google.com/maps/search/?api=1&query={quote(', '.join(parts), safe='')}")
+
+
 def clean(t):
     """TourAPI 글에 섞인 <br>·태그·엔티티 정리 → 줄바꿈 있는 평문."""
     t = re.sub(r"<br\s*/?>", "\n", t or "", flags=re.I)
@@ -197,6 +204,14 @@ h2 small a{color:var(--accent);text-decoration:none}
 .wx div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px}
 .wx i{font-style:normal;font-size:28px}.wx b{display:block}.wx small{color:var(--muted);font-size:12.5px}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.review-box{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:14px 0 20px;padding:14px 18px;
+  border:1px solid #a8ddd8;border-radius:14px;background:var(--accent-soft)}
+.review-box b{display:block;font-size:14px}.review-box p{margin:2px 0 0;color:var(--ink-2);font-size:12.5px}
+.review-box .review-links{display:flex;flex-wrap:wrap;gap:7px;flex:none}.review-box a{display:inline-flex;align-items:center;
+  padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--accent);
+  font-size:13px;font-weight:700;text-decoration:none}
+@media(max-width:700px){.review-box{display:block}.review-box .review-links{margin-top:10px}}
+@media(prefers-color-scheme:dark){.review-box{border-color:#2c6669}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:14px;margin:0}
 .facts dt{color:var(--muted);white-space:nowrap}.facts dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .ov{white-space:pre-line;color:var(--ink-2);font-size:15.5px;line-height:1.85}
@@ -643,6 +658,11 @@ def place_page(cid: int):
         mapl = (f'<a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/link/map/'
                 f'{e(r["title"])},{r["lat"]},{r["lon"]}">카카오맵</a>') if r.get("lat") else ""
         course = "" if r["content_type"] == 15 else f'<a class="cta" href="/?course={cid}">여기서 반나절 코스 짜기</a>'
+        naver_review, google_review = review_urls(r["title"], addr)
+        reviews = (f'<div class="review-box"><div><b>방문 후기 찾아보기</b>'
+                   f'<p>외부 검색 결과에서 장소명과 주소를 확인해 주세요.</p></div>'
+                   f'<div class="review-links"><a href="{e(naver_review)}" target="_blank" rel="noopener noreferrer">네이버 후기 검색 ↗</a>'
+                   f'<a href="{e(google_review)}" target="_blank" rel="noopener noreferrer">Google 지도에서 찾기 ↗</a></div></div>')
         status = ""
         if r.get("event_start"):
             status = ("진행 중" if r["event_start"] <= t <= r["event_end"] else
@@ -652,8 +672,9 @@ def place_page(cid: int):
 <div>{tags}</div><h1>{e(r["title"])}</h1>
 <p class="lead" style="margin-bottom:6px">{e(addr)}</p>
 {hero}
+{reviews}
 <div class="cols"><div>{f'<div class="ov">{e(ov)}</div>' if ov else '<p class="empty">소개글을 받아 오는 중이에요. 하루 안에 채워져요.</p>'}
-<div class="acts">{course}{home_btn}{mapl}{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a>' if slug else ''}</div></div>
+<div class="acts">{course}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a>' if slug else ''}</div></div>
 <div class="box"><dl class="facts">{''.join(f'<dt>{k}</dt><dd>{e(v)}</dd>' for k, v in facts) or '<dd>정보가 아직 없어요.</dd>'}</dl>
 <p style="font-size:12px;color:var(--muted);margin:12px 0 0">한국관광공사 정보 기준이에요. 운영시간·요금은 바뀔 수 있으니 방문 전에 확인하세요.</p></div></div>
 {f'<h2>근처 가볼 만한 곳 <small>{e(r["title"])} 주변</small></h2>' + grid(near, lambda x: card(x, TYPE.get(x["content_type"], ""))) if near else ''}"""

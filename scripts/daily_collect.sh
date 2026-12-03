@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # trip-rag 매일 수집 — 서비스 서버(노트북 Ubuntu)에서 cron 이 부른다. 등록은 scripts/install_cron.sh
 #
-#   1) TourAPI 수집      ingest.daily        (scripts/areas.txt 의 지역, 하루 한도 950회)
+#   1) TourAPI 수집      ingest.daily        (축제 우선 · 신규 지역 우선 · 기존 지역 3곳/일, 하루 한도 5,000회)
 #   2) 실내/실외 판정     ingest.enrich       (규칙 → 애매한 것만 Gemini)
 #   3) 색인              ingest.build_index  (새로 들어온 곳만 임베딩)
 #
@@ -12,8 +12,8 @@
 # 감시: .env 에 HC_PING_URL(healthchecks.io 체크 주소)을 넣으면 시작·성공·실패를 알린다.
 #       하루 안에 성공 신호가 안 오면(서버가 꺼졌거나 cron 이 안 돌면) healthchecks 가 메일을 보낸다.
 #
-# 손으로 한 번 돌려보기:   bash scripts/daily_collect.sh
-# 한도를 바꾸려면:         TOUR_LIMIT=5000 bash scripts/daily_collect.sh   (운영계정 승인 후)
+# 수집 확인은 해당 날짜 logs/collect_YYYYMMDD.log의 마지막 40줄만 본다.
+# 한도를 바꾸려면 cron 환경의 TOUR_LIMIT를 지정한다. 전체 수집 수동 실행은 호출량을 소비한다.
 set -u
 
 # cron 은 PATH 가 짧다. docker 가 /usr/bin 이 아닌 곳에 있어도 찾게.
@@ -22,7 +22,7 @@ export PATH="${PATH:-/usr/bin:/bin}:/usr/local/bin:/usr/bin:/bin:/snap/bin"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
-LIMIT="${TOUR_LIMIT:-950}"
+LIMIT="${TOUR_LIMIT:-5000}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
 DC=(docker compose -f "$COMPOSE_FILE")
 

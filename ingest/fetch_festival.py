@@ -69,6 +69,7 @@ def main():
         # 전국을 한 번에 받고, 법정동 시도 코드(lDongRegnCd)로 지역을 정해 고른다 (fetch_list.area_of).
         # 전국 축제는 수백 건이라 100건씩 몇 페이지면 끝난다.
         page, saved, skipped, total, by, miss = 1, 0, 0, None, {}, {}
+        failed = False
         while True:
             try:
                 body = call(conn, OP, {"numOfRows": args.rows, "pageNo": page, "arrange": "C",
@@ -78,12 +79,20 @@ def main():
                 raise SystemExit(2)
             except Exception as e:
                 print(f"  ! {e}")
+                failed = True
                 break
             if total is None:
+                if "totalCount" not in body:
+                    print("  ! 축제 응답에 totalCount가 없습니다")
+                    failed = True
+                    break
                 total = int(body.get("totalCount") or 0)
                 print(f"전국 축제 {total}건 (시작일 {since} 이후)")
             rows = items(body)
             if not rows:
+                if total and (page - 1) * args.rows < total:
+                    print(f"  ! {page}쪽이 비어 있어 축제 목록을 끝까지 확인하지 못했습니다")
+                    failed = True
                 break
             with conn.cursor() as cur:
                 for it in rows:
@@ -96,12 +105,21 @@ def main():
                             continue
                         r["content_type"] = 15
                         cur.execute(UPSERT, r)
-                        cur.execute("UPDATE places SET event_start = %s, event_end = %s WHERE content_id = %s",
-                                    (ymd(it.get("eventstartdate")), ymd(it.get("eventenddate")), r["content_id"]))
+                        start, end = ymd(it.get("eventstartdate")), ymd(it.get("eventenddate"))
+                        cur.execute("""UPDATE places SET
+                            intro_status = CASE WHEN event_start IS DISTINCT FROM %s::date
+                                                 OR event_end IS DISTINCT FROM %s::date
+                                                THEN 'pending' ELSE intro_status END,
+                            event_start = %s, event_end = %s WHERE content_id = %s""",
+                                    (start, end, start, end, r["content_id"]))
                         saved += 1
                         by[r["area_code"]] = by.get(r["area_code"], 0) + 1
                     except Exception as e:
                         print(f"  ! {it.get('contentid')} {it.get('title')}: {e}")
+                        failed = True
+            if len(rows) < args.rows and page * args.rows < (total or 0):
+                print(f"  ! {page}쪽이 예상보다 짧아 축제 목록을 끝까지 확인하지 못했습니다")
+                failed = True
             if page * args.rows >= (total or 0) or len(rows) < args.rows:
                 break
             page += 1
@@ -112,6 +130,8 @@ def main():
         up = conn.execute("""SELECT count(*) c FROM places WHERE content_type = 15
                              AND event_end >= (now() AT TIME ZONE 'Asia/Seoul')::date""").fetchone()["c"]
         print(f"\n저장 {saved}건 (대상 지역 밖 {skipped}건) · 지금 진행 중이거나 앞으로 열릴 축제 {up}건")
+        if failed:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
