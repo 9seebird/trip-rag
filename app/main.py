@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from ingest.config import EMBED_MODEL
 from ingest.db import connect
 from ingest.migrate import apply as apply_migrations
-from . import cache, kakao, limits, pages, quality, weather
+from . import cache, kakao, limits, pages, quality, road_route, weather
 from .course import build as build_course
 from .trip_plan import build as build_trip, minutes as trip_minutes
 from .extract import AREA_NAME
@@ -451,6 +451,20 @@ def course(
                   took_ms=int((time.time() - t0) * 1000), ok=ok,
                   note=out.get("error") or ("규칙" if out.get("source") == "rule" else None))
         return out
+
+
+@app.get("/api/course/route", dependencies=limited)
+def course_route(response: Response, ids: str = Query(..., min_length=3, max_length=50)):
+    """선택된 반나절 코스의 실제 자동차 도로 경로. 조회 실패 시 화면은 직선 추정치를 유지한다."""
+    parts = ids.split(",")
+    if not 2 <= len(parts) <= 4 or any(not part.isdecimal() for part in parts):
+        raise HTTPException(422, "장소 ID는 2~4개여야 합니다")
+    content_ids = [int(part) for part in parts]
+    if len(set(content_ids)) != len(content_ids) or any(cid <= 0 for cid in content_ids):
+        raise HTTPException(422, "중복되거나 잘못된 장소 ID입니다")
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        return road_route.get(conn, content_ids)
 
 
 # ── 관리 화면 (/admin) ────────────────────────────────────────────────────────

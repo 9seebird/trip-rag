@@ -273,6 +273,9 @@ body.in-course .main{padding-top:6px}
 .ch-meta .m{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;background:var(--surface-2);
   font-size:13px;color:var(--ink-2);white-space:nowrap}
 .ch-meta .m b{color:var(--ink);font-weight:700}
+.ch-meta .m.travel{border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);font-weight:750}
+.ch-meta .m.travel b{color:var(--accent);font-size:15px}
+.ch-route-note{margin:8px 0 0;color:var(--ink-2);font-size:12px;line-height:1.5}
 .ch-meta .m svg{width:15px;height:15px}
 .ch-meta .m.rain{background:var(--blue-soft)}
 .ch-meta .m[hidden]{display:none}
@@ -310,7 +313,12 @@ body.in-course .main{padding-top:6px}
 .tl:not(:last-child)::before{content:"";position:absolute;left:17px;top:34px;bottom:-4px;width:2px;background:var(--line)}
 .no{width:34px;height:34px;border-radius:50%;background:var(--warm);color:#fff;font-weight:750;display:grid;place-items:center;z-index:1;font-size:14.5px}
 .tl:first-child .no{background:var(--accent);color:var(--accent-ink)}
-.leg{font-size:12.5px;color:var(--muted);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.leg{margin:0 0 8px;padding:8px 11px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;
+  border:1px solid var(--accent-line);border-radius:10px;background:var(--accent-soft);color:var(--ink-2)}
+.leg.estimate{border-color:var(--line);background:var(--surface-2)}
+.leg svg{flex:none;color:var(--accent)}.leg.estimate svg{color:var(--muted)}
+.leg-label{font-size:11.5px;font-weight:700}.leg strong{font-size:15px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+.leg small{font-size:11.5px;color:var(--muted)}
 .stop{display:flex;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:6px}
 .thumb{position:relative;width:88px;height:88px;border-radius:10px;overflow:hidden;flex:none;background:var(--surface-2)}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -699,7 +707,7 @@ body.has-result .travel-browse{display:none}
 
   <footer>
     <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
-    코스의 이동 시간은 직선거리로 어림한 값이고, 장소 설명은 AI가 원문에서 골라 적은 것입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
+    코스의 이동 시간은 도로 경로를 조회한 경우 해당 경로 기준이며, 조회하지 못하면 직선거리 기반 추정값입니다. 장소 설명은 AI가 원문에서 골라 적은 것입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
     만든 사람 9seebird · <a href="/lab">검색 방식 비교</a> · <a href="/contact" data-inquiry>문의·개선 제안</a>
     <nav class="foot-nav" aria-label="둘러보기"><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a></nav>
   </footer>
@@ -1361,15 +1369,25 @@ function focusGroup(pts){
   return same.length ? same : pts;
 }
 
-function mapCourse(all){
+function roadRoutePoints(route, legs){
+  const paths = route?.paths;
+  if (!Array.isArray(paths) || paths.length !== legs ||
+      !paths.every(path => Array.isArray(path) && path.length >= 2)) return null;
+  return paths.flat().map(([lat, lon]) => ({lat, lon}));
+}
+
+function mapCourse(all, roadRoute){
   mapReady(() => {
     clearMap();
     all.forEach((s, i) => mark(s.lat, s.lon, i + 1, i ? "" : "s"));
+    const roadPoints = roadRoutePoints(roadRoute, all.length - 1);
+    const hasRoadLine = Boolean(roadPoints);
     state.line = new kakao.maps.Polyline({
-      path: all.map(s => new kakao.maps.LatLng(s.lat, s.lon)),
-      strokeWeight: 4, strokeColor: "#ea580c", strokeOpacity: .85, strokeStyle: "shortdash"});
+      path: (roadPoints || all).map(s => new kakao.maps.LatLng(s.lat, s.lon)),
+      strokeWeight: 4, strokeColor: hasRoadLine ? "#1d63bf" : "#ea580c",
+      strokeOpacity: .85, strokeStyle: hasRoadLine ? "solid" : "shortdash"});
     state.line.setMap(state.map);
-    fit(all);
+    fit(roadPoints ? [...all, ...roadPoints] : all);
     const open = document.querySelector('#pane .parking-panel [data-parking][aria-expanded="true"]');
     if (open && parkingState.has(Number(open.dataset.parking)))
       showParkingPins(Number(open.dataset.parking), parkingState.get(Number(open.dataset.parking)));
@@ -1954,7 +1972,7 @@ function lodgingPanel(id, title, course = false){
     ? `<div class="lodging-map-wrap"><div class="lodging-map-stage"><div class="lodging-map ${course ? "course" : ""}" data-lodging-map="${Number(id)}" data-lodging-course="${course ? "1" : "0"}" aria-label="${course ? "코스 장소와 주변 숙소 위치 지도" : "기준 장소와 주변 숙소 위치 지도"}"></div>
         <button type="button" class="lodging-map-shield" data-lodging-unlock aria-label="숙소 지도 움직이기"><span>지도를 누르면 움직일 수 있어요</span></button>
         <div class="lodging-map-tools" role="group" aria-label="숙소 지도 조작"><button type="button" data-lodging-zoom="in" aria-label="숙소 지도 확대" title="확대">＋</button><button type="button" data-lodging-zoom="out" aria-label="숙소 지도 축소" title="축소">－</button><button type="button" data-lodging-zoom="fit" aria-label="숙소 지도 전체 보기" title="전체 보기">전체</button><button type="button" data-lodging-pan aria-pressed="false" aria-label="지도 이동과 제스처 확대 켜기" title="지도 이동과 제스처 확대 켜기">조작</button></div></div>
-        <p class="lodging-map-legend">${course ? '<span class="base"><i>1</i>주황색은 코스 순서 (선은 직선 안내)</span>' : '<span class="base"><i>기준</i>선택한 장소</span>'}<span><i>1</i>청록색은 숙소 목록 번호 · 같은 위치는 묶어 표시</span></p></div>` : "";
+        <p class="lodging-map-legend">${course ? `<span class="base"><i>1</i>주황 번호는 코스 순서 · ${roadRoutePoints(state.course?.routeData, stops.length - 1) ? "파란 선은 도로 경로" : "주황 점선은 직선 안내"}</span>` : '<span class="base"><i>기준</i>선택한 장소</span>'}<span><i>1</i>청록색은 숙소 목록 번호 · 같은 위치는 묶어 표시</span></p></div>` : "";
   const body = !result ? "" : result.status === "loading" ? '<p class="lodging-help">주변 숙소를 찾는 중…</p>'
     : result.status === "ok" && result.items?.length
       ? `${mapHtml}<div class="lodging-list">${result.items.map((h, index) => {
@@ -1989,9 +2007,12 @@ function renderLodgingMaps(){
     bounds.extend(center);
     const courseStops = el.dataset.lodgingCourse === "1" ? courseLodgingStops() : [];
     if (courseStops.length > 1){
-      const line = new kakao.maps.Polyline({path: courseStops.map(s => new kakao.maps.LatLng(s.lat, s.lon)),
-        strokeWeight: 3, strokeColor: "#b84e20", strokeOpacity: .8, strokeStyle: "shortdash"});
+      const roadPoints = roadRoutePoints(state.course?.routeData, courseStops.length - 1);
+      const line = new kakao.maps.Polyline({path: (roadPoints || courseStops).map(s => new kakao.maps.LatLng(s.lat, s.lon)),
+        strokeWeight: 3, strokeColor: roadPoints ? "#1d63bf" : "#b84e20", strokeOpacity: .8,
+        strokeStyle: roadPoints ? "solid" : "shortdash"});
       line.setMap(map);
+      roadPoints?.forEach(p => bounds.extend(new kakao.maps.LatLng(p.lat, p.lon)));
     }
     const pin = (lat, lon, label, cls, zIndex = 3) => {
       const marker = document.createElement("span");
@@ -2166,11 +2187,46 @@ async function course(id){
     }
     clearInterval(timer);
     state.course = d;
+    d.straightKm = d.totals.move_km;
+    d.straightMoveMin = d.totals.move_min;
+    d.routeState = d.stops.length ? "loading" : "unavailable";
     renderCourse();
+    if (d.stops.length) loadCourseRoute(d);
     loadWeather(d.start, "course");
   }catch(e){
     clearInterval(timer);
     $("#pane").innerHTML = `<div class="empty">코스를 짜지 못했어요: ${esc(e.message)}<br><button class="btn" style="margin-top:12px" onclick="backToList()">목록으로</button></div>`;
+  }
+}
+
+async function loadCourseRoute(d){
+  const ids = [d.start, ...d.stops].map(s => s.content_id);
+  const signature = ids.join(",");
+  try {
+    const route = await api(`/api/course/route?ids=${encodeURIComponent(signature)}`);
+    if (state.course !== d || !document.body.classList.contains("in-course")
+        || [d.start, ...d.stops].map(s => s.content_id).join(",") !== signature) return;
+    if (route.status === "ok" && Array.isArray(route.legs) && route.legs.length === d.stops.length){
+      d.routeData = route;
+      d.routeState = "ready";
+      d.stops.forEach((stop, i) => {
+        stop.leg_km = Math.round(route.legs[i].distance_m / 100) / 10;
+        stop.leg_min = Math.max(1, Math.ceil(route.legs[i].duration_sec / 60));
+      });
+      const move = d.stops.reduce((n, stop) => n + stop.leg_min, 0);
+      d.totals = {...d.totals, move_km: Math.round(route.distance_m / 100) / 10,
+        move_min: move, total_min: move + d.totals.stay_min};
+    } else {
+      d.routeState = route.status || "unavailable";
+    }
+  }catch(e){
+    if (state.course !== d || [d.start, ...d.stops].map(s => s.content_id).join(",") !== signature) return;
+    d.routeState = "unavailable";
+  }
+  if (state.course === d && document.body.classList.contains("in-course")){
+    const y = window.scrollY;
+    renderCourse();
+    window.scrollTo(0, y);
   }
 }
 
@@ -2192,6 +2248,10 @@ function swapStop(d, key, cid){
   const move = d.stops.reduce((n, s) => n + s.leg_min, 0);
   const stay = 60 + d.stops.reduce((n, s) => n + (s.stay_min || 60), 0);
   d.totals = {...d.totals, move_min: move, stay_min: stay, total_min: move + stay, move_km: Math.round(moveKm * 10) / 10};
+  d.straightKm = d.totals.move_km;
+  d.straightMoveMin = d.totals.move_min;
+  d.routeData = null;
+  d.routeState = "loading";
   d.edited = true;
   return true;
 }
@@ -2237,6 +2297,14 @@ function renderCourse(){
   const times = []; for (let m = 7 * 60; m <= 20 * 60; m += 30) times.push(m);
   const used = new Set(all.map(s => String(s.content_id)));
   const t = d.totals;
+  const roadReady = d.routeState === "ready" && d.routeData;
+  const fetchedAt = roadReady ? new Date(d.routeData.fetched_at).toLocaleTimeString("ko-KR",
+    {timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit"}) : "";
+  const routeNote = roadReady
+    ? `직선 기반 추정 ${d.straightKm}km·${hm(d.straightMoveMin)}에서 도로 경로 ${t.move_km}km·${hm(t.move_min)}으로 다시 계산했어요. 카카오모빌리티 ${fetchedAt} 조회 기준이며 실제 출발 시각에는 달라질 수 있어요.`
+    : d.routeState === "loading"
+      ? "도로 경로를 조회 중이에요. 아래 시간과 거리는 잠시 직선거리 기반 추정값을 보여줘요."
+      : "도로 경로를 가져오지 못해 직선거리 기반 추정값을 보여줘요. 실제 이동은 아래 카카오맵에서 확인해 주세요.";
   const alts = s => (d.candidates?.[s.slot_key] || []).filter(c => !used.has(String(c.content_id)));
   $("#pane").innerHTML = `
     <section class="ch">
@@ -2248,9 +2316,10 @@ function renderCourse(){
       <div class="ch-meta">
         <span class="m"><b>${all.length}곳</b></span>
         <span class="m">전체 <b>${hm(t.total_min)}</b></span>
-        <span class="m">이동 <b>${hm(t.move_min)}</b> · ${t.move_km}km</span>
+        <span class="m travel">${roadReady ? "도로 경로" : "직선 기반 추정"} <b>${hm(t.move_min)}</b> · ${t.move_km}km</span>
         ${cwxChip()}
       </div>
+      <p class="ch-route-note" role="status">${routeNote}</p>
       <div class="ch-foot"><div class="ch-plan">
         <label><span>출발</span>
           <select id="planDay" aria-label="출발 날짜">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === state.plan.day ? "selected" : ""}>${dayLabel(n)}</option>`).join("")}</select>
@@ -2259,7 +2328,7 @@ function renderCourse(){
         ${sch.some(x => x.warns.some(w => !w[0])) ? `<span class="tag closed">확인할 곳 있어요</span>` : ""}
       </div>
       <div class="ch-act">
-        <a class="btn primary" target="_blank" rel="noopener" href="${routeLink(all)}">카카오맵으로 전체 경로</a>
+        <a class="btn primary" target="_blank" rel="noopener" href="${routeLink(all)}">카카오맵에서 실제 경로 확인</a>
         <button class="btn" type="button" id="share"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>공유</button>
       </div></div>
     </section>
@@ -2267,7 +2336,7 @@ function renderCourse(){
       const others = i ? alts(s) : [];
       return `
       <li class="tl"><div class="no">${i + 1}</div><div>
-        ${i ? `<p class="leg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M7 17l1.5-5h7L17 17M8 12l1-3h6l1 3"/></svg>차로 약 ${s.leg_min}분 · ${s.leg_km}km</p>` : ""}
+        ${i ? `<p class="leg ${roadReady ? "" : "estimate"}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 17h14M7 17l1.5-5h7L17 17M8 12l1-3h6l1 3"/></svg><span class="leg-label">이전 장소에서</span><strong>차로 약 ${s.leg_min}분</strong><small>${roadReady ? "도로 거리" : "직선 거리 기반"} ${s.leg_km}km</small></p>` : ""}
         <div class="stop">
           <div class="thumb">${photo(s)}</div>
           <div style="min-width:0;flex:1">
@@ -2296,14 +2365,16 @@ function renderCourse(){
     ${lodgingAnchor ? lodgingPanel(lodgingAnchor.content_id, lodgingAnchor.title, true) : ""}
     <div class="note">${d.source === "llm"
       ? "AI가 근처 후보 중에서 골랐고, 없는 장소를 지어내지 않도록 후보 밖 선택은 걸러냈어요."
-      : "가까운 곳을 기준으로 규칙에 따라 골랐어요."} 이동 시간은 직선거리로 어림한 값이에요.</div>`;
+      : "가까운 곳을 기준으로 규칙에 따라 골랐어요."} ${roadReady
+        ? "이동 거리와 시간은 카카오모빌리티 조회 경로 기준이며 실제 출발 시각에는 달라질 수 있어요."
+        : "이동 시간은 직선거리로 어림한 값이에요."}</div>`;
   $("#back").onclick = backToList;
   $("#share").onclick = shareCourse;
   const replan = () => { state.plan = {day: +$("#planDay").value, min: +$("#planMin").value};
     const y = window.scrollY; renderCourse(); window.scrollTo(0, y); };
   $("#planDay").onchange = replan; $("#planMin").onchange = replan;
   placeMap();
-  mapCourse(all);
+  mapCourse(all, d.routeData);
   requestAnimationFrame(renderLodgingMaps);
   requestAnimationFrame(syncCourseMapVisibility);
 }
@@ -2342,6 +2413,7 @@ $("#pane").addEventListener("click", async e => {
       const y = window.scrollY;
       renderCourse();
       window.scrollTo(0, y);
+      loadCourseRoute(state.course);
       toast("코스를 바꿨어요");
     }
   }
