@@ -74,6 +74,29 @@ class TripPlanTests(unittest.TestCase):
         self.assertTrue(trip_plan.available(row, date(2026, 12, 3), {"pet"}))
         self.assertIn("반려견 동반 가능 여부 확인", trip_plan.public_stop(row, 5, 600, 670, set(), {"pet"})["notes"])
 
+    def test_private_cafeteria_is_excluded_and_nature_beats_library(self):
+        day = date(2026, 12, 3)
+        restaurant = next(p for p in places() if p["content_type"] == 39 and not trip_plan.is_cafe(p))
+        cafeteria = restaurant | {"title": "남산도서관 구내식당"}
+        self.assertFalse(trip_plan.available(cafeteria, day, set()))
+        park = places()[0] | {"title": "남산공원"}
+        library = park | {"content_id": 999, "content_type": 14, "title": "남산도서관"}
+        self.assertGreater(trip_plan.style_score(park, {"nature"}, set()),
+                           trip_plan.style_score(library, {"nature"}, set()))
+
+    def test_each_pace_uses_its_stay_times_and_reports_free_time(self):
+        sight = places()[0]
+        day = date(2026, 12, 3)
+        relaxed = trip_plan.timing(sight, day, HOTEL, HOTEL, 600, 1140, "relaxed")
+        full = trip_plan.timing(sight, day, HOTEL, HOTEL, 600, 1140, "full")
+        self.assertEqual(relaxed[2] - relaxed[1], 160)
+        self.assertEqual(full[2] - full[1], 110)
+        with patch.object(trip_plan, "load_candidates", return_value=places()):
+            result = trip_plan.build(None, spec(days=1))
+        only_day = result["days"][0]
+        self.assertEqual(only_day["free_min"], trip_plan.minutes(only_day["end"]) -
+                         trip_plan.minutes(only_day["finish"]))
+
     def test_hotel_search_filters_category_coordinates_and_url(self):
         class Response:
             status_code = 200

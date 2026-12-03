@@ -24,7 +24,12 @@ PACE_SLOTS = {
     "balanced": ["sight", "meal", "sight", "cafe"],
     "full": ["sight", "sight", "meal", "sight", "cafe"],
 }
-STAY = {"sight": 70, "meal": 60, "cafe": 40}
+STAY = {
+    "relaxed": {"sight": 160, "meal": 100, "cafe": 70},
+    "balanced": {"sight": 140, "meal": 90, "cafe": 60},
+    "full": {"sight": 110, "meal": 75, "cafe": 50},
+}
+RESTRICTED_MEAL = re.compile(r"구내식당|사내식당|직원식당|학생식당|급식소")
 
 
 def minutes(value: str) -> int:
@@ -91,6 +96,8 @@ def slot_of(place: dict) -> str:
 
 
 def available(place: dict, day: date, companions: set[str]) -> bool:
+    if slot_of(place) == "meal" and RESTRICTED_MEAL.search(place.get("title") or ""):
+        return False
     if "pet" in companions and place.get("pet_allowed") is False:
         return False
     if "kids" in companions and place.get("baby_ok") is False:
@@ -130,11 +137,13 @@ def style_score(place: dict, styles: set[str], companions: set[str]) -> float:
         score += .3
     if place.get("overview"):
         score += .2
+    if content_type == 14 and "도서관" in title:
+        score -= 8
     return score
 
 
 def timing(place: dict, day: date, previous: dict, hotel: dict, current: int,
-           end: int) -> tuple[int, int, int] | None:
+           end: int, pace: str) -> tuple[int, int, int] | None:
     leg = travel_minutes(previous, place)
     arrive = current + leg
     hours = parse_hours(place.get("usetime"), place.get("restdate"))
@@ -143,9 +152,9 @@ def timing(place: dict, day: date, previous: dict, hotel: dict, current: int,
             if hours["open"] - arrive > 45:
                 return None
             arrive = hours["open"]
-        if arrive + STAY[slot_of(place)] > hours["close"]:
+        if arrive + STAY[pace][slot_of(place)] > hours["close"]:
             return None
-    leave = arrive + STAY[slot_of(place)]
+    leave = arrive + STAY[pace][slot_of(place)]
     if leave + travel_minutes(place, hotel) > end:
         return None
     return leg, arrive, leave
@@ -200,12 +209,12 @@ def build(conn, spec: dict) -> dict:
         for slot in slots:
             if fixed[index] is not None:
                 place = choices.pop(0)
-                candidate_time = timing(place, day, previous, hotel, current, end)
+                candidate_time = timing(place, day, previous, hotel, current, end, spec["pace"])
                 if not candidate_time:
                     notes.append(f"{place['title']}의 방문 시간이나 숙소 복귀 시간을 확인하세요.")
                     leg = travel_minutes(previous, place)
                     arrive = current + leg
-                    leave = arrive + STAY[slot_of(place)]
+                    leave = arrive + STAY[spec["pace"]][slot_of(place)]
                 else:
                     leg, arrive, leave = candidate_time
             else:
@@ -216,7 +225,7 @@ def build(conn, spec: dict) -> dict:
                         continue
                     if slot_of(place) != slot or not available(place, day, companions):
                         continue
-                    candidate_time = timing(place, day, previous, hotel, current, end)
+                    candidate_time = timing(place, day, previous, hotel, current, end, spec["pace"])
                     if not candidate_time:
                         continue
                     leg, arrive, leave = candidate_time
@@ -238,6 +247,7 @@ def build(conn, spec: dict) -> dict:
         return_min = travel_minutes(previous, hotel) if stops else 0
         out_days.append({"date": day.isoformat(), "start": clock(start), "end": clock(end),
                          "stops": stops, "return_min": return_min,
-                         "finish": clock(current + return_min), "notes": notes})
+                         "finish": clock(current + return_min),
+                         "free_min": max(0, end - current - return_min), "notes": notes})
     return {"hotel": hotel, "days": out_days, "source": "rule",
             "notice": "이동 시간은 직선거리로 어림한 자동차 기준입니다. 실제 경로·교통 상황과 다를 수 있어요."}
