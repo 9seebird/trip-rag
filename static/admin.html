@@ -45,7 +45,10 @@ td.n{text-align:right}
 .inquiry-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.inquiry-actions textarea{flex:1 1 280px;min-height:52px;resize:vertical}
 .inquiry-actions .delete{color:var(--bad)}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .toolbar label{font-weight:600}.view-msg{min-height:20px;margin:12px 0;color:var(--bad)}
-@media(max-width:600px){.inquiry-head time{margin-left:0;width:100%}.inquiry-actions textarea{flex-basis:100%}}
+.qa-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}.qa-tabs button[aria-pressed="true"],.qa-choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:800}
+.qa-list{display:grid;gap:12px}.qa-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}.qa-item h3{font-size:15px;margin:0 0 4px}.qa-item p{margin:5px 0}.qa-item small{color:var(--muted)}.qa-item a{color:var(--accent)}.qa-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.qa-note{display:block;width:100%;min-height:50px;resize:vertical}.qa-field{display:grid;gap:7px;margin:10px 0}.qa-field input,.qa-field select,.qa-field textarea{width:100%}.qa-issues{display:grid;gap:8px}.qa-issue{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.qa-issue p{margin:0}.qa-issue small{display:block;color:var(--muted)}.qa-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}.qa-value{padding:8px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}.qa-value b{display:block}.qa-value small{display:block;color:var(--muted)}
+.qa-current{max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2)}
+@media(max-width:600px){.inquiry-head time{margin-left:0;width:100%}.inquiry-actions textarea{flex-basis:100%}.qa-values{grid-template-columns:repeat(2,minmax(0,1fr))}.qa-value{min-width:0}}
 </style>
 </head>
 <body>
@@ -57,6 +60,7 @@ const num = n => (n ?? 0).toLocaleString();
 let token = "";
 try { token = sessionStorage.getItem("admtok") || ""; } catch {}
 let inquiryView = {status: "all", items: [], next: null, open: 0};
+let qualityView = {tab:"search", data:null, question:0, issues:[], place:null, field:"usetime"};
 const categoryName = {question:"문의", bug:"오류", improvement:"개선 제안", other:"기타"};
 const statusName = {new:"새 접수", reviewing:"확인 중", done:"처리 완료"};
 
@@ -102,7 +106,7 @@ function render(d){
   $("#app").innerHTML = `
   <header><h1>반나절 관리 <span class="muted" style="font-size:13px;font-weight:400">최근 ${d.days}일</span></h1>
     <div><select id="days">${[1, 7, 30].map(n => `<option value="${n}" ${n === d.days ? "selected" : ""}>${n}일</option>`).join("")}</select>
-    <button id="msgTab">문의·의견${d.inquiries_new ? ` (${num(d.inquiries_new)})` : ""}</button> <button id="rf">새로고침</button> <button id="lo">나가기</button></div></header>
+    <button id="msgTab">문의·의견${d.inquiries_new ? ` (${num(d.inquiries_new)})` : ""}</button> <button id="qualityTab">품질 검수</button> <button id="rf">새로고침</button> <button id="lo">나가기</button></div></header>
 
   <div class="kpis">
     <div class="kpi"><b>${num(nF)}</b><span>검색</span></div>
@@ -168,6 +172,7 @@ function render(d){
   </div>`;
   $("#days").onchange = e => load(+e.target.value);
   $("#msgTab").onclick = () => loadInquiries();
+  $("#qualityTab").onclick = () => loadQuality();
   $("#rf").onclick = () => load(d.days);
   $("#lo").onclick = () => { token = ""; try { sessionStorage.removeItem("admtok"); } catch {} login(); };
 }
@@ -194,7 +199,7 @@ async function loadInquiries(status = inquiryView.status, append = false){
 function renderInquiries(){
   const v = inquiryView;
   $("#app").innerHTML = `<header><h1>문의·의견 <span class="muted" style="font-size:13px;font-weight:400">미완료 ${num(v.open)}건</span></h1>
-    <div><button id="statsTab">통계</button> <button id="msgRefresh">새로고침</button> <button id="msgLogout">나가기</button></div></header>
+    <div><button id="statsTab">통계</button> <button id="qualityTab">품질 검수</button> <button id="msgRefresh">새로고침</button> <button id="msgLogout">나가기</button></div></header>
     <div class="toolbar"><label for="statusFilter">상태</label><select id="statusFilter">
       ${Object.entries({all:"전체", ...statusName}).map(([key,name]) => `<option value="${key}" ${v.status === key ? "selected" : ""}>${name}</option>`).join("")}
     </select><span class="muted">최신순 · 한 번에 30건</span></div>
@@ -211,6 +216,7 @@ function renderInquiries(){
       <button data-save>저장</button><button class="delete" data-delete>삭제</button></div></article>`).join("") || `<p class="muted">해당 상태의 접수 내용이 없습니다.</p>`}</div>
     ${v.next ? `<p><button id="moreMsg">이전 30건 더 보기</button></p>` : ""}<p id="viewMsg" class="view-msg" role="status"></p>`;
   $("#statsTab").onclick = () => load();
+  $("#qualityTab").onclick = () => loadQuality();
   $("#msgRefresh").onclick = () => loadInquiries(v.status);
   $("#msgLogout").onclick = () => { token = ""; try { sessionStorage.removeItem("admtok"); } catch {} login(); };
   $("#statusFilter").onchange = e => loadInquiries(e.target.value);
@@ -236,6 +242,105 @@ function renderInquiries(){
       await loadInquiries(v.status);
     } catch(e){ $("#viewMsg").textContent = e.message; button.disabled = false; }
   });
+}
+
+const fieldName = {coords:"좌표",event_dates:"축제 기간",indoor:"실내·실외",overview:"소개글",intro:"소개정보 수집",usetime:"운영시간",restdate:"휴무",parking:"주차 설명"};
+const areaName = {1:"서울",2:"인천",3:"대전",4:"대구",5:"광주",6:"부산",7:"울산",8:"세종",31:"경기",32:"강원",33:"충북",34:"충남",35:"경북",36:"경남",37:"전북",38:"전남",39:"제주"};
+const verdictName = {good:"적합",bad:"부적합",uncertain:"보류",confirmed:"확인됨",mismatch:"원천과 다름",unknown:"확인 불가"};
+const fmtDate = value => value ? new Date(value).toLocaleString("ko-KR") : "기록 없음";
+async function qualityFetch(path, options={}){
+  const r = await fetch(path,{...options,headers:{"X-Admin-Token":token,...(options.headers||{})},signal:AbortSignal.timeout(15000)});
+  if(r.status===401){token="";try{sessionStorage.removeItem("admtok")}catch{}login("관리 토큰이 맞지 않아요.");throw Error("인증이 만료됐어요.")}
+  if(!r.ok){let detail="";try{detail=(await r.json()).detail||""}catch{}throw Error(detail||`요청 실패 (${r.status})`)}
+  return r;
+}
+function qualityFrame(inner){
+  $("#app").innerHTML=`<header><h1>데이터 품질 검수</h1><div><button id="qaStats">통계</button> <button id="qaInquiries">문의·의견</button> <button id="qaRefresh">새로고침</button> <button id="qaLogout">나가기</button></div></header>
+    <p class="muted">자동 검사는 의심 사례만 모읍니다. 확인 판정은 입력한 근거와 당시 원천 값에 연결되며 관광공사 원본을 수정하지 않습니다.</p>
+    <div class="qa-tabs"><button id="qaSearchTab" aria-pressed="${qualityView.tab==='search'}">검색 결과 검수</button><button id="qaFieldsTab" aria-pressed="${qualityView.tab==='fields'}">장소 정보 점검</button></div>${inner}<p id="qaMsg" class="view-msg" role="status"></p>`;
+  $("#qaStats").onclick=()=>load();$("#qaInquiries").onclick=()=>loadInquiries();
+  $("#qaRefresh").onclick=()=>loadQuality(qualityView.tab);
+  $("#qaLogout").onclick=()=>{token="";try{sessionStorage.removeItem("admtok")}catch{}login()};
+  $("#qaSearchTab").onclick=()=>loadQuality("search");$("#qaFieldsTab").onclick=()=>loadQuality("fields");
+}
+async function loadQuality(tab=qualityView.tab){
+  if(!token)return login();qualityView.tab=tab;
+  $("#app").innerHTML='<p class="muted" style="margin:12vh 0;text-align:center">품질 검수 자료를 불러오는 중…</p>';
+  try{
+    if(tab==="search")qualityView.data=await (await qualityFetch("/api/admin/quality/questions")).json();
+    else qualityView.issues=(await (await qualityFetch("/api/admin/quality/issues")).json()).items;
+    if(tab==="search")renderQualitySearch();else renderQualityFields();
+  }catch(e){if(token)$("#app").innerHTML=`<p class="bad">${esc(e.message)}</p><button id="qaBack">통계로</button>`,$("#qaBack").onclick=()=>load()}
+}
+function renderQualitySearch(){
+  const data=qualityView.data,qs=data?.questions||[];
+  if(!qs.length){qualityFrame('<p class="card">검수 후보가 아직 없습니다.</p>');return}
+  qualityView.question=Math.min(qualityView.question,qs.length-1);
+  const q=qs[qualityView.question],done=qs.filter(x=>x.complete).length,evaluable=qs.filter(x=>x.evaluable).length;
+  const title=`${q.id} · ${q.q}`;
+  qualityFrame(`<div class="card"><h2>검색 질문 ${done}/${qs.length}개 판정 완료 · 평가 가능 ${evaluable}개</h2>
+    <p class="muted">이 질문 후보 수집: ${esc(fmtDate(q.captured_at))}. 첫 판정 전에는 현재 후보 갱신이 필요합니다. 현재 검색·키워드·의미 검색의 후보를 모아 보여 줍니다. 모든 후보를 적합·부적합으로 판정하고 적합한 후보가 하나 이상 있어야 정답 파일에 포함됩니다. 보류는 완료로 세지 않습니다.</p>
+    <div class="toolbar"><label for="qaQuestion">질문</label><select id="qaQuestion">${qs.map((row,i)=>`<option value="${i}" ${i===qualityView.question?'selected':''}>${esc(row.id+' · '+row.q)}${row.complete?' ✓':''}</option>`).join('')}</select>
+      <button id="qaRefreshQuestion">이 질문 후보 새로 가져오기</button><button id="qaDownload" ${evaluable?'':'disabled'}>검수 정답 YAML 받기</button></div>
+    <h2>${esc(title)}</h2><p class="muted">예상 지역 ${esc(areaName[q.expected]||q.expected)} · 검색이 약함 ${q.weak?'예':'아니요'} · 완화 조건 ${esc((q.dropped||[]).join(', ')||'없음')}</p>
+    <div class="qa-list">${q.items.map((p,i)=>`<article class="qa-item" data-content-id="${Number(p.id)}"><h3>${i+1}. ${esc(p.title)} <small>#${Number(p.id)} · ${esc(areaName[p.area]||p.area)}${p.sources?.length?' · '+esc(p.sources.join(' + ')):''}</small></h3>
+      <p>${esc(p.snippet)}</p><a href="/place/${Number(p.id)}" target="_blank" rel="noopener noreferrer">장소 상세 ↗</a>
+      <div class="qa-actions">${Object.entries({good:'적합',bad:'부적합',uncertain:'보류'}).map(([key,label])=>`<button class="qa-choice" data-verdict="${key}" aria-pressed="${p.judgment?.verdict===key}">${label}</button>`).join('')}</div>
+      <textarea class="qa-note" maxlength="500" aria-label="${esc(p.title)} 판정 메모" placeholder="판정 근거·확인할 내용 (선택)">${esc(p.judgment?.note||'')}</textarea>
+      <small>${p.stale_judgment?'후보 내용이 바뀌어 이전 판정을 다시 확인해야 해요.':p.judgment?`마지막 판정 ${esc(fmtDate(p.judgment.judged_at))}`:'아직 판정하지 않았어요'}</small></article>`).join('')||'<p class="muted">아직 가져온 후보가 없습니다. 위 버튼으로 현재 후보를 가져오세요.</p>'}</div></div>`);
+  $("#qaQuestion").onchange=e=>{qualityView.question=Number(e.target.value);renderQualitySearch()};
+  $("#qaRefreshQuestion").onclick=async e=>{const button=e.currentTarget;button.disabled=true;button.textContent="새 후보를 찾는 중…";
+    try{await qualityFetch(`/api/admin/quality/questions/${encodeURIComponent(q.id)}/refresh`,{method:"POST"});
+      qualityView.data=await (await qualityFetch("/api/admin/quality/questions")).json();renderQualitySearch();$("#qaMsg").textContent="현재 검색 결과로 후보를 갱신했습니다.";
+    }catch(err){$("#qaMsg").textContent=err.message;button.disabled=false;button.textContent="이 질문 후보 새로 가져오기"}
+  };
+  $("#qaDownload").onclick=downloadQualityLabels;
+  $("#app").querySelectorAll(".qa-choice").forEach(button=>button.onclick=async()=>{
+    const card=button.closest(".qa-item"),y=scrollY;button.disabled=true;
+    try{await qualityFetch(`/api/admin/quality/questions/${encodeURIComponent(q.id)}/places/${card.dataset.contentId}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({verdict:button.dataset.verdict,note:card.querySelector(".qa-note").value})});
+      qualityView.data=await (await qualityFetch("/api/admin/quality/questions")).json();renderQualitySearch();scrollTo(0,y);
+    }catch(e){$("#qaMsg").textContent=e.message;button.disabled=false}
+  });
+}
+async function downloadQualityLabels(){
+  try{const r=await qualityFetch("/api/admin/quality/labels"),blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="national-reviewed-labels.yaml";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $("#qaMsg").textContent="검수 완료 질문만 받았습니다. 서버의 평가 명령에 이 파일을 사용하세요.";
+  }catch(e){$("#qaMsg").textContent=e.message}
+}
+async function loadQualityPlace(id,field=qualityView.field){
+  try{qualityView.place=await (await qualityFetch(`/api/admin/quality/place/${Number(id)}`)).json();qualityView.field=field;
+    renderQualityFields();$("#qaPlace")?.scrollIntoView({block:"start",behavior:"smooth"});
+  }catch(e){$("#qaMsg").textContent=e.message}
+}
+function renderQualityFields(){
+  const issues=qualityView.issues||[],p=qualityView.place,field=qualityView.field;
+  const selected=p?`<div class="card" id="qaPlace"><h2>${esc(p.title)} <span class="muted">#${Number(p.content_id)}</span></h2>
+    <p>${esc(p.addr)} · <a href="/place/${Number(p.content_id)}" target="_blank" rel="noopener noreferrer">공개 상세 ↗</a>
+    · <a href="https://search.naver.com/search.naver?query=${encodeURIComponent(p.title+' '+(p.addr||'')+' 공식 안내')}" target="_blank" rel="noopener noreferrer">공식 안내 찾기 ↗</a></p>
+    <p class="muted">관광공사 목록 수정 표시 ${esc(p.list_modified||'없음')} · 상세 수집 ${esc(fmtDate(p.fetched_at))} · 소개정보 수집 ${esc(fmtDate(p.intro_checked_at))}. 이 날짜는 현장 사실 확인일이 아닙니다.</p>
+    <div class="qa-values">${Object.entries(fieldName).map(([key,label])=>`<button class="qa-value" data-field="${key}" aria-pressed="${field===key}"><b>${label}${p.checks?.[key]?.stale?' · 재검수':p.checks?.[key]?` · ${esc(verdictName[p.checks[key].verdict])}`:''}</b><small>${esc(String(p[key]||'정보 없음').slice(0,90))}</small></button>`).join('')}</div>
+    <h2 style="margin-top:16px">${esc(fieldName[field])} 확인</h2><div class="qa-current">${esc(p[field]||'원천 값 없음')}</div>
+    ${p.checks?.[field]?`<p class="muted">이전 판정: ${esc(verdictName[p.checks[field].verdict])}${p.checks[field].stale?' · 원천 값 변경으로 재검수 필요':''} · ${esc(fmtDate(p.checks[field].checked_at))}${p.checks[field].evidence_url?` · <a href="${esc(p.checks[field].evidence_url)}" target="_blank" rel="noopener noreferrer">확인 출처 ↗</a>`:''}</p>`:''}
+    <form id="qaFieldForm"><div class="qa-field"><label for="qaVerdict">판정</label><select id="qaVerdict"><option value="unknown">확인 불가</option><option value="confirmed">원천 정보 확인됨</option><option value="mismatch">원천과 다름</option></select></div>
+      <div class="qa-field"><label for="qaSource">확인 방법</label><select id="qaSource"><option value="">선택</option><option value="official_site">운영 주체의 공식 안내</option><option value="phone">전화 확인</option><option value="on_site">현장 확인</option><option value="other">기타</option></select></div>
+      <div class="qa-field"><label for="qaUrl">공식 안내 주소 (공식 안내 선택 시 필수)</label><input id="qaUrl" type="url" maxlength="500" placeholder="https://..."></div>
+      <div class="qa-field"><label for="qaFieldNote">확인 근거·다른 값 (전화·현장·기타는 8자 이상)</label><textarea id="qaFieldNote" maxlength="1000" rows="3"></textarea></div>
+      <button type="submit">판정 저장</button><p class="muted">저장해도 관광공사 원문이나 공개 장소 정보는 바뀌지 않습니다.</p></form></div>`:'';
+  qualityFrame(`<div class="card"><h2>장소 정보 점검</h2><p class="muted">규칙별 최대 8건씩 표시합니다. 누락·모순은 확인 후보이며 자동 오류 판정이 아닙니다. 원천 값이 바뀌면 이전 판정은 재검수로 표시됩니다.</p>
+    <form id="qaPlaceFind" class="toolbar"><label for="qaPlaceId">장소 ID 직접 확인</label><input id="qaPlaceId" type="number" min="1" required placeholder="관광정보 ID"><button>열기</button></form></div>${selected}
+    <div class="card" style="margin-top:14px"><h2>자동 점검 후보 · 표시 ${issues.length}건</h2><div class="qa-issues">${issues.map(x=>`<div class="qa-issue"><div><b>${esc(x.reason)}</b> · ${esc(x.title)} <small>#${Number(x.content_id)} · ${esc(x.addr)} · 현재 값: ${esc(x.value||'없음')}${x.last_verdict?` · 이전 ${esc(verdictName[x.last_verdict])}${x.stale?'(값 변경)':''}`:''}</small></div><button data-open-place="${Number(x.content_id)}" data-field="${esc(x.field_name)}">검수</button></div>`).join('')||'<p class="muted">표시할 의심 사례가 없습니다.</p>'}</div></div>`);
+  $("#qaPlaceFind").onsubmit=e=>{e.preventDefault();loadQualityPlace($("#qaPlaceId").value,"usetime")};
+  $("#app").querySelectorAll("[data-open-place]").forEach(b=>b.onclick=()=>loadQualityPlace(b.dataset.openPlace,b.dataset.field));
+  if(!p)return;
+  $("#app").querySelectorAll("[data-field]").forEach(b=>b.onclick=()=>{qualityView.field=b.dataset.field;renderQualityFields()});
+  const check=p.checks?.[field];if(check){$("#qaVerdict").value=check.verdict;$("#qaSource").value=check.source_kind||'';$("#qaUrl").value=check.evidence_url||'';$("#qaFieldNote").value=check.note||''}
+  $("#qaFieldForm").onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button[type="submit"]');button.disabled=true;
+    try{await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}/${encodeURIComponent(field)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({verdict:$("#qaVerdict").value,source_kind:$("#qaSource").value||null,evidence_url:$("#qaUrl").value.trim()||null,note:$("#qaFieldNote").value})});
+      qualityView.place=await (await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}`)).json();qualityView.issues=(await (await qualityFetch("/api/admin/quality/issues")).json()).items;
+      renderQualityFields();$("#qaMsg").textContent="확인 근거를 저장했습니다.";
+    }catch(err){$("#qaMsg").textContent=err.message;button.disabled=false}
+  };
 }
 load();
 </script>

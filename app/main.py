@@ -2,6 +2,7 @@ import hmac
 import os
 import time
 import re
+import yaml
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field
 from ingest.config import EMBED_MODEL
 from ingest.db import connect
 from ingest.migrate import apply as apply_migrations
-from . import cache, kakao, limits, pages, weather
+from . import cache, kakao, limits, pages, quality, weather
 from .course import build as build_course
 from .trip_plan import build as build_trip, minutes as trip_minutes
 from .extract import AREA_NAME
@@ -102,7 +103,7 @@ def find(
     offs = sorted({f for f in (off or "").split(",") if f in OFFABLE})
     adds = {k: v for k, v in (("indoor", indoor), ("pet", pet or None), ("access", access or None)) if v is not None}
     # 위치는 약 100m 단위로 묶어 캐시를 같이 쓴다. 날짜를 넣는 건 '이번 주말 축제' 같은 질문 때문
-    key = cache.make_key("find", v=2, q=qn, area=area, limit=limit, day=time.strftime("%Y%m%d"),   # v: 응답 모양이 바뀌면 올린다 (2 = 줄임말·없는 말)
+    key = cache.make_key("find", v=3, q=qn, area=area, limit=limit, day=time.strftime("%Y%m%d"),   # v3: 산책 유형 규칙 적용 결과를 이전 캐시와 분리
                          near=[round(lat, 3), round(lon, 3), radius] if near else None,
                          off=offs or None, add=adds or None)
     t0 = time.time()
@@ -585,6 +586,104 @@ def admin_delete_inquiry(inquiry_id: int, response: Response, x_admin_token: str
         row = conn.execute("DELETE FROM inquiries WHERE id = %s RETURNING id", (inquiry_id,)).fetchone()
     if not row:
         raise HTTPException(404, "접수 기록이 없습니다")
+    return {"ok": True}
+
+
+class RelevanceUpdate(BaseModel):
+    verdict: Literal["good", "bad", "uncertain"]
+    note: str = Field("", max_length=500)
+
+
+class FieldCheckUpdate(BaseModel):
+    verdict: Literal["confirmed", "mismatch", "unknown"]
+    source_kind: Literal["official_site", "phone", "on_site", "other"] | None = None
+    evidence_url: str | None = Field(None, max_length=500)
+    note: str = Field("", max_length=1000)
+
+
+@app.get("/api/admin/quality/questions")
+def admin_quality_questions(response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        return quality.questions(conn)
+
+
+@app.patch("/api/admin/quality/questions/{question_id}/places/{content_id}")
+def admin_quality_relevance(question_id: str, content_id: int, data: RelevanceUpdate,
+                            response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        status = quality.save_relevance(conn, question_id, content_id, data.verdict, data.note)
+    if status == "refresh_required":
+        raise HTTPException(409, "먼저 이 질문의 현재 후보를 새로 가져오세요")
+    if status != "ok":
+        raise HTTPException(404, "검수 후보가 아닙니다")
+    return {"ok": True}
+
+
+@app.post("/api/admin/quality/questions/{question_id}/refresh")
+def admin_quality_refresh(question_id: str, response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        status = quality.refresh_question(conn, question_id)
+    if status == "missing":
+        raise HTTPException(404, "검수 질문이 아닙니다")
+    if status == "recent":
+        raise HTTPException(429, "이 질문은 10분 안에 갱신했습니다")
+    return {"ok": True}
+
+
+@app.get("/api/admin/quality/labels")
+def admin_quality_labels(x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    with connect() as conn:
+        rows, total = quality.labels(conn)
+    content = ("# 사람 판정이 완료되고 적합한 후보가 있는 질문만 포함합니다.\n"
+               f"# 전체 {total}개 중 {len(rows)}개 질문\n"
+               + yaml.safe_dump(rows, allow_unicode=True, sort_keys=False))
+    return Response(content=content, media_type="application/x-yaml; charset=utf-8",
+                    headers={"Cache-Control": "no-store",
+                             "Content-Disposition": 'attachment; filename="national-reviewed-labels.yaml"'})
+
+
+@app.get("/api/admin/quality/issues")
+def admin_quality_issues(response: Response, per_rule: int = Query(8, ge=1, le=15),
+                         x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        return {"items": quality.issue_rows(conn, per_rule=per_rule)}
+
+
+@app.get("/api/admin/quality/place/{content_id}")
+def admin_quality_place(content_id: int, response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        result = quality.place(conn, content_id)
+    if result is None:
+        raise HTTPException(404, "장소를 찾을 수 없습니다")
+    return result
+
+
+@app.patch("/api/admin/quality/place/{content_id}/{field_name}")
+def admin_quality_field_check(content_id: int,
+                              field_name: Literal["coords", "event_dates", "indoor", "overview", "intro",
+                                                  "usetime", "restdate", "parking"],
+                              data: FieldCheckUpdate, response: Response,
+                              x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    if not quality.evidence_valid(data.verdict, data.source_kind, data.evidence_url, data.note):
+        raise HTTPException(422, "확인·불일치 판정에는 출처 URL 또는 확인 방법과 메모가 필요합니다")
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        saved = quality.save_field_check(conn, content_id, field_name, data.verdict,
+                                         data.source_kind, data.evidence_url, data.note)
+    if not saved:
+        raise HTTPException(404, "장소를 찾을 수 없습니다")
     return {"ok": True}
 
 
