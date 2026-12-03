@@ -6,15 +6,16 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-J0SPX7FT4J"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-J0SPX7FT4J');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>반나절 — 말로 찾는 여행 코스</title>
-<meta name="description" content="“비 오는 날 아이랑 갈 만한 실내”처럼 상황을 말하면 갈 곳을 찾고, 그 근처로 반나절 코스를 짜 드립니다. 한국관광공사 관광정보 기반.">
-<meta property="og:title" content="반나절 — 말로 찾는 여행 코스">
-<meta property="og:description" content="상황을 말하면 갈 곳과 반나절 코스를 찾아 드립니다. 전국 관광지·축제·맛집, 혼잡도 예측까지.">
+<title>반나절 여행 코스 추천 — 지역별 가볼 만한 곳·축제</title>
+<meta name="description" content="비 오는 날 실내, 아이와 가볼 만한 곳, 근처 맛집을 찾아 반나절 여행 코스를 준비하세요. 지역별 여행지 목록, 테마 여행, 축제 달력과 날씨를 함께 확인할 수 있습니다.">
+<meta property="og:title" content="반나절 여행 코스 추천 — 지역별 가볼 만한 곳·축제">
+<meta property="og:description" content="비 오는 날 실내, 아이와 가볼 만한 곳, 근처 맛집을 찾아 반나절 여행 코스를 준비하세요. 지역별 여행지 목록, 테마 여행, 축제 달력과 날씨를 함께 확인할 수 있습니다.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://trip.trendkit.app/">
 <meta property="og:locale" content="ko_KR">
 <meta name="keywords" content="여행 코스 추천, 반나절 여행, 비 오는 날 실내, 아이랑 갈 만한 곳, 국내 여행지, 축제, 혼잡도">
 <link rel="canonical" href="https://trip.trendkit.app/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"반나절","url":"https://trip.trendkit.app/","inLanguage":"ko-KR","description":"지역별 여행지·테마·축제와 말로 찾는 반나절 여행 코스"}</script>
 <meta name="theme-color" content="#087f83">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -562,6 +563,14 @@ body.has-result .home{display:none}
 .warns span{font-size:12.5px;color:#b91c1c;background:#fdecec;border-radius:7px;padding:3px 8px;align-self:flex-start}
 .warns span.soft{color:var(--warm);background:var(--warm-soft)}
 @media (prefers-color-scheme:dark){.warns span{background:#3b1a1a;color:#fca5a5}}
+
+/* 검색 결과·지역 목록으로 이어지는 실제 링크와 작은 화면 광고 폭 */
+.travel-browse{padding:20px 0 10px}.travel-browse h2{font-size:19px;margin:0 0 8px}.travel-browse p{font-size:13px;color:var(--muted);margin:0 0 12px}.travel-browse nav{display:flex;gap:8px;flex-wrap:wrap}.travel-browse a{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 13px;font-size:13px;text-decoration:none}.travel-browse a:hover{border-color:var(--accent);color:var(--accent)}
+body.has-result .travel-browse{display:none}
+.adfit{position:relative;padding-top:18px;box-sizing:content-box}.adfit::before{content:"광고";position:absolute;left:0;top:0;font-size:10px;color:var(--muted)}
+.adfit[data-ad-state="too-narrow"]{display:none}
+@media(max-width:400px){.adfit{width:calc(100% + 32px);margin-left:-16px;margin-right:-16px}}
+@media(max-width:600px){.voice-card{display:flex;align-items:center;gap:8px 12px;padding:12px 14px}.voice-card .eyebrow,.voice-card p{display:none}.voice-card h2{font-size:15px;margin:0}.voice-card a{width:auto;flex:1;min-width:150px;padding:9px 12px;font-size:12px;gap:6px;margin:0}.voice-card a span{display:none}}
 </style>
 </head>
 <body>
@@ -615,6 +624,12 @@ body.has-result .home{display:none}
   <div class="adfit" id="adSlot" aria-label="광고"><ins class="kakao_ad_area" style="display:block;max-width:100%" data-ad-unit="DAN-30fMubWb77Sswjvi" data-m-unit="DAN-05aYFOoiSIa6Ch4w" data-ad-width="728" data-ad-height="90"></ins></div>
 
   <div class="adrail" id="adRail" aria-label="광고"></div>
+
+  <section class="travel-browse" aria-labelledby="browseTitle">
+    <h2 id="browseTitle">지역·테마로 여행지 둘러보기</h2>
+    <p>지역별 전체 장소 목록과 테마 모음에서 위치·소개·주변 명소를 확인하세요.</p>
+    <nav aria-label="지역별 여행지"><a href="/area/seoul/places/1">서울 가볼 만한 곳</a><a href="/area/gyeonggi/places/1">경기도 여행지</a><a href="/area/busan/places/1">부산 여행지</a><a href="/area/jeju/places/1">제주 여행지</a><a href="/area">모든 지역 보기</a><a href="/theme/rainy-day-indoor">비 오는 날 실내</a><a href="/theme/with-kids">아이랑 가볼 만한 곳</a><a href="/theme/with-pet">반려견 동반 여행</a><a href="/festival">이번 달 축제</a></nav>
+  </section>
 
   <section class="footer-voice" aria-labelledby="footerVoiceTitle">
     <div><span class="eyebrow">반나절을 함께 다듬어요</span><h2 id="footerVoiceTitle">이용하며 불편한 점이 있었나요?</h2>
@@ -2137,7 +2152,8 @@ boot();
 // 주의: 광고 칸 id 를 "adfit" 로 두면 window.adfit(애드핏 SDK 이름)과 겹쳐 SDK 가 아무 광고도 부르지 않는다.
 // 광고 칸은 HTML 에 PC 단위로 두고, 폰이면 애드핏 스크립트를 불러오기 전에 data-m-unit(모바일 단위)으로 바꾼다.
 // 세로 광고는 화면 양옆에 160px 이 남을 때만 만든다(본문을 가리지 않게).
-(function(){var narrow=window.matchMedia("(max-width: 799px)").matches;[].forEach.call(document.querySelectorAll(".adfit .kakao_ad_area[data-m-unit]"),function(i){if(narrow){i.setAttribute("data-ad-unit",i.getAttribute("data-m-unit"));i.setAttribute("data-ad-width","320");i.setAttribute("data-ad-height","100");}});var rail=document.getElementById("adRail");if(rail){if(window.matchMedia("(min-width: 1808px) and (min-height: 680px)").matches){var r=document.createElement("ins");r.className="kakao_ad_area";r.style.cssText="display:block;width:160px;height:600px";r.setAttribute("data-ad-unit","DAN-iylrRnJVgnPgObT8");r.setAttribute("data-ad-width","160");r.setAttribute("data-ad-height","600");rail.appendChild(r);}else{rail.parentNode.removeChild(rail);}}var s=document.createElement("script");s.async=true;s.src="https://t1.kakaocdn.net/kas/static/ba.min.js";document.body.appendChild(s);})();
+// 광고 단위 선택·설치는 /adfit.js가 실제 컨테이너 폭을 기준으로 처리합니다.
 </script>
+<script defer src="/adfit.js?v=20261203"></script>
 </body>
 </html>

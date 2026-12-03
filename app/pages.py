@@ -5,6 +5,7 @@
 
   /area                 17개 시도 목록
   /area/{slug}          그 지역의 이번 주말: 날씨·축제·여유로운 곳·실내·맛집
+  /area/{slug}/places/N 소개가 있는 전체 여행지의 24개 단위 목록
   /festival             → 이번 달
   /festival/{YYYY-MM}   그달 열리는 축제 (지역별)
   /theme, /theme/{slug} 비 오는 날 실내, 단풍 명소 같은 주제별 모음
@@ -235,6 +236,10 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 40px;font
 .feedback-band a{flex:none;background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:12px;text-decoration:none;font-weight:750}
 @media(max-width:700px){.feedback-band{display:block}.feedback-band a{display:block;margin-top:13px;text-align:center}}
 @media(prefers-color-scheme:dark){.feedback-band{background:linear-gradient(110deg,var(--accent-soft),#203b55);border-color:#2c6669}}
+.place-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:22px 0}.place-pages a,.place-pages [aria-current]{padding:8px 12px;border:1px solid var(--line);border-radius:9px;text-decoration:none;background:var(--surface)}.place-pages [aria-current]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.adfit{position:relative;padding-top:18px;box-sizing:content-box}.adfit::before{content:"광고";position:absolute;left:0;top:0;font-size:10px;color:var(--muted)}
+.adfit[data-ad-state="too-narrow"]{display:none}
+@media(max-width:400px){.adfit{width:calc(100% + 32px);margin-left:-16px;margin-right:-16px}}
 footer nav{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:8px}footer nav a{color:var(--ink-2);text-decoration:none;font-weight:600}
 """
 
@@ -245,7 +250,6 @@ GA = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-J0SPX7FT4
 # 폰이면 애드핏 스크립트를 불러오기 전에 모바일 단위로 바꾼다. 심사 중에도 칸을 접지 않는다.
 AD_INS = '<ins class="kakao_ad_area" style="display:block;max-width:100%" data-ad-unit="DAN-30fMubWb77Sswjvi" data-m-unit="DAN-05aYFOoiSIa6Ch4w" data-ad-width="728" data-ad-height="90"></ins>'
 AD_MID = '<div class="adfit adfit-mid" id="adMid" aria-label="광고"><ins class="kakao_ad_area" style="display:block;max-width:100%" data-ad-unit="DAN-yoxzeBvBvwaxCJUU" data-m-unit="DAN-BMRMkweIsZEuR7IZ" data-ad-width="728" data-ad-height="90"></ins></div>'
-AD_JS = '(function(){var narrow=window.matchMedia("(max-width: 799px)").matches;[].forEach.call(document.querySelectorAll(".adfit .kakao_ad_area[data-m-unit]"),function(i){if(narrow){i.setAttribute("data-ad-unit",i.getAttribute("data-m-unit"));i.setAttribute("data-ad-width","320");i.setAttribute("data-ad-height","100");}});var rail=document.getElementById("adRail");if(rail){if(window.matchMedia("(min-width: 1548px) and (min-height: 680px)").matches){var r=document.createElement("ins");r.className="kakao_ad_area";r.style.cssText="display:block;width:160px;height:600px";r.setAttribute("data-ad-unit","DAN-iylrRnJVgnPgObT8");r.setAttribute("data-ad-width","160");r.setAttribute("data-ad-height","600");rail.appendChild(r);}else{rail.parentNode.removeChild(rail);}}var s=document.createElement("script");s.async=true;s.src="https://t1.kakaocdn.net/kas/static/ba.min.js";document.body.appendChild(s);})();'
 
 
 def with_mid_ad(body):
@@ -263,7 +267,7 @@ LOGO = ("<svg width='16' height='16' viewBox='0 0 32 32' aria-hidden='true'><pat
 
 def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=False):
     url = SITE + path
-    ld = "".join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>'
+    ld = "".join('<script type="application/ld+json">' + json.dumps(j, ensure_ascii=False).replace("<", "\\u003c") + '</script>'
                  for j in (jsonld or []))
     links = [("/area", "지역별 주말", "area"), ("/festival", "축제 달력", "festival"),
              ("/theme", "테마 여행", "theme"), ("/", "말로 찾기", "home")]
@@ -287,7 +291,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
 <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
 날씨는 기상청 단기·중기예보, 혼잡 예상은 한국관광공사 관광지 집중률 예측입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
 만든 사람 9seebird</footer></div>
-<script>{AD_JS}</script></body></html>"""
+<script defer src="/adfit.js?v=20261203"></script></body></html>"""
 
 
 def html_response(s, status=200):
@@ -316,7 +320,7 @@ COLS = ("p.content_id, p.title, p.addr, p.image_url, p.area_code, p.content_type
 
 def cached(kind_key, build):
     """완성된 HTML 을 한 시간 캐시 (같은 시간대엔 DB 를 다시 안 읽는다)."""
-    key = cache.make_key("page", k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
+    key = cache.make_key("page", v="seo-20261203", k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
     with connect() as conn:
         hit = cache.get(conn, "page", key)
         if hit:
@@ -330,6 +334,63 @@ def cached(kind_key, build):
 def area_counts(conn):
     rows = conn.execute("SELECT area_code, count(*) n FROM places WHERE overview IS NOT NULL GROUP BY area_code").fetchall()
     return {r["area_code"]: r["n"] for r in rows}
+
+
+# Keep empty introductions out of both crawlable directories and the sitemap.
+# No minimum word count: short but useful source descriptions remain eligible.
+INDEXABLE_PLACE_SQL = """regexp_replace(coalesce(p.title, ''), '[[:space:]]', '', 'g') <> ''
+    AND regexp_replace(coalesce(p.overview, ''), '<[^>]*>|&nbsp;|&#160;|[[:space:]]', '', 'gi') <> ''
+    AND (p.content_type <> 15 OR p.event_end >= %(today)s)"""
+DIRECTORY_PAGE_SIZE = 24
+
+
+@router.get("/area/{slug}/places/{page_number}")
+def area_places(slug: str, page_number: int):
+    code = CODE.get(slug)
+    if code is None or page_number < 1:
+        raise HTTPException(404)
+
+    def build(conn):
+        params = {"area": code, "today": today()}
+        where = f"p.area_code = %(area)s AND {INDEXABLE_PLACE_SQL}"
+        total = conn.execute(f"SELECT count(*) n FROM places p WHERE {where}", params).fetchone()["n"]
+        page_count = (total + DIRECTORY_PAGE_SIZE - 1) // DIRECTORY_PAGE_SIZE
+        if page_number > page_count:
+            return None
+        rows = conn.execute(f"SELECT {COLS} FROM places p WHERE {where} ORDER BY p.content_id "
+                            "LIMIT %(limit)s OFFSET %(offset)s",
+                            params | {"limit": DIRECTORY_PAGE_SIZE, "offset": (page_number - 1) * DIRECTORY_PAGE_SIZE}).fetchall()
+        name = LONG[code]
+        base = f"/area/{slug}/places"
+        path = f"{base}/{page_number}"
+        numbers = sorted({1, page_count, *range(max(1, page_number - 2), min(page_count, page_number + 2) + 1)})
+        links, previous = [], 0
+        for number in numbers:
+            if previous and number > previous + 1:
+                links.append('<span aria-hidden="true">…</span>')
+            links.append(f'<span aria-current="page">{number}</span>' if number == page_number else
+                         f'<a href="{base}/{number}" aria-label="{number}페이지">{number}</a>')
+            previous = number
+        before = f'<a href="{base}/{page_number - 1}" rel="prev">← 이전</a>' if page_number > 1 else ''
+        after = f'<a href="{base}/{page_number + 1}" rel="next">다음 →</a>' if page_number < page_count else ''
+        pager = f'<nav class="place-pages" aria-label="여행지 목록 페이지">{before}{"".join(links)}{after}</nav>'
+        body = f'''<div class="crumb"><a href="/">반나절</a> › <a href="/area">지역별</a> › <a href="/area/{slug}">{e(name)}</a> › 전체 목록</div>
+<h1>{e(name)} 가볼 만한 곳 전체 목록</h1>
+<p class="lead">{total:,}곳 중 {(page_number - 1) * DIRECTORY_PAGE_SIZE + 1:,}~{min(page_number * DIRECTORY_PAGE_SIZE, total):,}번째 · {page_number}/{page_count}페이지.
+관광지·문화시설·맛집 등 한국관광공사 소개가 있는 장소를 차례로 둘러보세요. 사진이 없는 장소도 포함합니다.</p>
+<div class="acts"><a class="btn" href="/area/{slug}">{e(name)} 이번 주말 추천</a><a class="btn" href="/?area={code}">조건을 말로 검색하기</a></div>
+{pager}{grid(rows, lambda r: card(r, where2(r['addr']), TYPE.get(r['content_type'], '')))}{pager}'''
+        listing = {"@context": "https://schema.org", "@type": "ItemList", "name": f"{name} 여행지 목록 {page_number}페이지",
+                   "numberOfItems": len(rows), "itemListElement": [{"@type": "ListItem", "position": i + 1,
+                       "url": f"{SITE}/place/{r['content_id']}", "name": r["title"]} for i, r in enumerate(rows)]}
+        return page(f"{name} 가볼 만한 곳·여행지 목록 — {page_number}페이지",
+                    f"{name} 관광지·문화시설·맛집 {total:,}곳을 둘러보세요. {page_number}/{page_count}페이지에서 장소별 위치와 소개, 주변 여행지를 확인할 수 있습니다.",
+                    path, body, nav="area", jsonld=[listing, crumbs([("반나절", "/"), (name, f"/area/{slug}"), ("전체 목록", path)])])
+
+    out = cached(f"directory-{slug}-{page_number}", build)
+    if out is None:
+        raise HTTPException(404)
+    return html_response(out)
 
 
 # ── 지역 ─────────────────────────────────────────────────────────────────────
@@ -463,7 +524,7 @@ def area_page(slug: str):
         body = f"""<div class="crumb"><a href="/">반나절</a> › <a href="/area">지역별</a> › {e(name)}</div>
 <h1>{e(long)} 이번 주말 갈 만한 곳</h1>
 <p class="lead">{span} 주말에 {e(long)}에서 가기 좋은 곳을 골랐어요. 열리는 축제, 덜 붐빌 것으로 예상되는 관광지, 날씨와 상관없는 실내 명소, 맛집까지 매일 새로 바뀝니다.</p>
-<div class="acts"><a class="cta" href="/?area={code}">{e(name)}에서 말로 찾기</a><a class="btn" href="/festival">축제 달력</a></div>
+<div class="acts"><a class="cta" href="/?area={code}">{e(name)}에서 말로 찾기</a><a class="btn" href="/festival">축제 달력</a><a class="btn" href="/area/{slug}/places/1">{e(name)} 여행지 전체 목록</a></div>
 {wx_html}{''.join(sec)}
 <h2>주제로 찾기</h2><div class="chips">{themes}</div>
 <h2>다른 지역</h2><div class="chips">{others}</div>"""
@@ -674,7 +735,7 @@ def place_page(cid: int):
 {hero}
 {reviews}
 <div class="cols"><div>{f'<div class="ov">{e(ov)}</div>' if ov else '<p class="empty">소개글을 받아 오는 중이에요. 하루 안에 채워져요.</p>'}
-<div class="acts">{course}{f'<a class="btn" href="/?lodgings={cid}">근처 숙소·예약 사이트 보기</a>' if r.get('lat') is not None and r.get('lon') is not None else ''}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a>' if slug else ''}</div></div>
+<div class="acts">{course}{f'<a class="btn" href="/?lodgings={cid}">근처 숙소·예약 사이트 보기</a>' if r.get('lat') is not None and r.get('lon') is not None else ''}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a><a class="btn" href="/area/{slug}/places/1">{e(name)} 여행지 전체 목록</a>' if slug else ''}</div></div>
 <div class="box"><dl class="facts">{''.join(f'<dt>{k}</dt><dd>{e(v)}</dd>' for k, v in facts) or '<dd>정보가 아직 없어요.</dd>'}</dl>
 <p style="font-size:12px;color:var(--muted);margin:12px 0 0">한국관광공사 정보 기준이에요. 운영시간·요금은 바뀔 수 있으니 방문 전에 확인하세요.</p></div></div>
 {f'<h2>근처 가볼 만한 곳 <small>{e(r["title"])} 주변</small></h2>' + grid(near, lambda x: card(x, TYPE.get(x["content_type"], ""))) if near else ''}"""
@@ -699,7 +760,7 @@ def place_page(cid: int):
         desc = re.sub(r"\s+", " ", ov)[:140] or f"{name} {typ} {r['title']} 정보"
         title = f"{r['title']} — {name} {typ}" if name else r["title"]
         return page(title, desc, f"/place/{cid}", body, jsonld=[ld, crumbs(cl)], image=img,
-                    noindex=not ov)
+                    noindex=not ov or not str(r.get("title") or "").strip())
     out = cached(f"place-{cid}", build)
     if not out:
         return html_response(page("찾는 장소가 없어요", "없는 장소입니다.", f"/place/{cid}",
@@ -713,17 +774,18 @@ def place_page(cid: int):
 def sitemap():
     def build(conn):
         t = today()
-        urls = [("/", "daily", "1.0"), ("/area", "daily", "0.8"), ("/festival", "daily", "0.8"),
-                ("/theme", "weekly", "0.7"), ("/lab", "monthly", "0.3")]
-        n = area_counts(conn)
+        urls = [("/", "daily", "1.0"), ("/area", "daily", "0.8"), ("/theme", "weekly", "0.7")]
+        n = {r["area_code"]: r["n"] for r in conn.execute(
+            f"SELECT p.area_code, count(*) n FROM places p WHERE {INDEXABLE_PLACE_SQL} GROUP BY p.area_code",
+            {"today": t}).fetchall()}
         urls += [(f"/area/{s}", "daily", "0.8") for c, s in AREAS if n.get(c)]
+        urls += [(f"/area/{s}/places/1", "weekly", "0.6") for c, s in AREAS if n.get(c)]
         for k in range(0, 3):
             mth = (t.replace(day=1) + timedelta(days=32 * k)).replace(day=1)
             urls.append((f"/festival/{mth:%Y-%m}", "daily", "0.7"))
         urls += [(f"/theme/{x['slug']}", "daily", "0.7") for x in THEMES]
-        rows = conn.execute("""SELECT content_id FROM places WHERE overview IS NOT NULL AND overview <> ''
-            AND (content_type <> 15 OR event_end >= %s) ORDER BY content_id LIMIT 45000""",
-                            (t,)).fetchall()
+        rows = conn.execute(f"SELECT p.content_id FROM places p WHERE {INDEXABLE_PLACE_SQL} "
+                            "ORDER BY p.content_id LIMIT 45000", {"today": t}).fetchall()
         urls += [(f"/place/{r['content_id']}", "weekly", "0.5") for r in rows]
         seen, body = set(), []
         for u, f, pr in urls:

@@ -58,3 +58,12 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - `static/index.html`은 NOL·여기어때·네이버의 숙소명 **검색** 링크를 만든다. 각 사이트에 해당 숙소가 있는지와 실제 요금은 이용자가 날짜·인원을 고른 뒤 확인한다. 가격·평점·후기를 수집하거나 최저가를 주장하지 않는다. NOL·여기어때 검색 경로는 2026-12-03 화면에서 확인했으며 변경되면 다시 검증한다.
 - 운영 `.env`에 `KAKAO_REST_KEY`가 없으면 조회는 비활성 상태를 반환한다. DB 마이그레이션·크론 변경 없이 API 이미지만 재빌드하면 된다. `eval.test_lodgings`와 `eval.test_refresh_links`, 인라인 JS 문법을 검증한다.
 - `334fc85`는 2026-12-03 운영 서버에 반영·재빌드했고, `/api/health` 성공·실제 카카오 숙소 6건·공개 화면 표시를 확인했다. 확인 당시 백업 크론과 NAS 복사는 정상이나 `HC_PING_URL`·`HC_BACKUP_URL`은 비어 있었다. 상세 증거는 `docs/nearby-lodgings.md`에 있다. 이 상태는 날짜가 지난 뒤 재확인한다.
+
+
+## 검색 발견·광고 폭 점검
+
+- 프로젝트 `docs/seo-and-ads.md`를 읽는다. `/area/{slug}/places/{page_number}`는 실제 DB의 소개·제목이 있는 장소를 content_id 순서로 24개씩 나누며, 디렉터리와 sitemap은 `INDEXABLE_PLACE_SQL`을 공유한다. 종료된/종료일 없는 축제와 빈 소개·제목은 제외한다. 페이지별 self canonical과 실제 이전·다음 href를 유지하며 전체 페이지를 1페이지 canonical로 합치지 않는다.
+- 홈의 지역·테마 링크와 지역/장소의 전체 목록 진입점을 유지한다. sitemap은 리디렉션 `/festival` 대신 실제 월별 주소를 쓰고 `/lab`을 제외한다. 설명을 임의로 늘리거나 색인·AdSense 승인을 보장하지 않는다. 공유 page JSON-LD의 `<` 이스케이프, HTML DB 캐시 버전과 PWA 홈 캐시 버전을 함께 확인한다.
+- `static/adfit.js`가 홈과 서버 렌더링 페이지의 기존 승인 5개 단위를 관리한다. 실제 칸 폭 320/728px으로 선택하고 320px 미만은 요청하지 않는다. 400px 이하 양옆 여백 확보, 광고 표기, 넓은 화면의 측면 공간을 유지한다. SDK는 trip.trendkit.app에서 한 번만 부르며 미리보기·자동 새로고침·창 크기 변경으로 추가 노출을 만들지 않는다. 모바일 문의 버튼은 남기고 카드 부가 문구만 접었다.
+- AdFit 보고서의 요청/렌더링/실제 노출과 하루 적립금/CPC를 구분한다. 계정 보고서의 표 병합 셀을 고려하고 단위별 합계가 매체 합계와 맞는지 확인한다. 단위 발급 자체가 수익을 높인다고 설명하지 않으며 계정별 비공개 수익을 Git에 넣지 않는다. AdSense 병행은 실제 승인·발급 코드·자동 광고 설정을 확인한 뒤 콘텐츠를 사이에 두고 구성한다.
+- `eval.test_seo_pages`, `eval.test_refresh_links`, `eval.test_lodgings`와 `node --test eval/test_adfit.mjs`를 실행한다. 실제 SQL은 선택적 `eval.test_seo_sql`과 로컬 전용 `TRIP_SEO_TEST_DATABASE_URL`로 임시 테이블에서 검증한다. 실제 운영 DB/AI/수집 API를 검사 fixture로 사용하지 않는다. 이번 변경은 API 이미지 재빌드만 필요하며 DB 마이그레이션·일일 수집·크론 변경이 없다. 배포 명령은 문서에서 현재 사용자 지시에 맞게 전달한다.
