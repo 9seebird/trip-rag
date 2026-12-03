@@ -15,33 +15,41 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="keywords" content="여행 코스 추천, 반나절 여행, 비 오는 날 실내, 아이랑 갈 만한 곳, 국내 여행지, 축제, 혼잡도">
 <link rel="canonical" href="https://trip.trendkit.app/">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#087f83">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="반나절">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M8 21a8 8 0 0 1 16 0' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='12' r='2.4' fill='%23fdba74'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23087f83'/%3E%3Cpath d='M8 21a8 8 0 0 1 16 0' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='12' r='2.4' fill='%23fdba74'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
-  --bg:#f6f5f1; --surface:#ffffff; --surface-2:#f0efe9; --ink:#1b1c1a; --ink-2:#45463f; --muted:#66665f;
-  --line:#e4e2da; --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#e3f1ee; --accent-line:#bfe0d9;
-  --warm:#ea580c; --warm-soft:#fdeee3; --blue:#2563eb; --blue-soft:#e6eefc; --olive:#4d7c0f; --olive-soft:#eef5e1;
-  --shadow:0 1px 2px rgba(20,20,10,.05),0 6px 20px rgba(20,20,10,.06);
+  --bg:#f5fbfd; --surface:#ffffff; --surface-2:#eaf5f8; --ink:#16303a; --ink-2:#385460; --muted:#58717e;
+  --line:#d7e8ed; --accent:#087f83; --accent-ink:#ffffff; --accent-soft:#def5f2; --accent-line:#a8ddd8;
+  --warm:#b94b1e; --warm-soft:#fff1df; --blue:#1d63bf; --blue-soft:#e5f2ff; --olive:#4c7618; --olive-soft:#edf7dd;
+  --page-bg:linear-gradient(180deg,#e8f8ff 0,#f5fbfd 430px,#f8fcfd 100%);
+  --hero-bg:linear-gradient(120deg,#ffffff 0%,#f2fbff 62%,#e1f5f3 100%);
+  --voice-bg:linear-gradient(145deg,#fff8e9,#ffead8);
+  --warm-ink:#ffffff;
+  --shadow:0 2px 6px rgba(20,74,91,.05),0 12px 30px rgba(20,74,91,.07);
   --radius:16px;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#121412; --surface:#1b1e1c; --surface-2:#232725; --ink:#ecece6; --ink-2:#c4c5bd; --muted:#91928a;
-    --line:#2e3330; --accent:#2dd4bf; --accent-ink:#06201d; --accent-soft:#12302c; --accent-line:#1f4a44;
-    --warm:#fb923c; --warm-soft:#3a2416; --blue:#7aa2f7; --blue-soft:#1b2640; --olive:#a3d160; --olive-soft:#223018;
+    --bg:#0f1d24; --surface:#192b33; --surface-2:#233b44; --ink:#f1f9fa; --ink-2:#c8dce0; --muted:#a8c2c8;
+    --line:#33525c; --accent:#59dfd3; --accent-ink:#08343a; --accent-soft:#163e42; --accent-line:#2c6669;
+    --warm:#ffb077; --warm-soft:#4b3027; --blue:#91c5ff; --blue-soft:#203b55; --olive:#c4e78a; --olive-soft:#2d4227;
+    --page-bg:linear-gradient(180deg,#142c37 0,#0f1d24 520px);
+    --hero-bg:linear-gradient(120deg,#192f38,#1d3e48);
+    --voice-bg:linear-gradient(145deg,#3c3029,#4b3027);
+    --warm-ink:#2c1d14;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
   }
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 html,body{overflow-x:clip}   /* 어떤 요소가 넘쳐도 화면 전체가 옆으로 밀리지 않게 */
-body{margin:0;background:var(--bg);color:var(--ink);
+body{margin:0;background:var(--page-bg);color:var(--ink);
   font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   letter-spacing:-.01em;word-break:keep-all}
 a{color:inherit}
@@ -49,16 +57,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wrap{max-width:1440px;margin:0 auto;padding:0 24px}
 
 /* ── 상단 ─────────────────────────────── */
-.top{display:flex;align-items:center;justify-content:space-between;height:60px}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:68px;gap:12px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px;text-decoration:none}
 .brand i{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center}
+.brand svg path{stroke:var(--accent-ink)}
 .brand small{font-weight:500;color:var(--muted);font-size:13px;margin-left:2px}
 .top nav{display:flex;align-items:center;gap:2px}
 .top nav a{font-size:13.5px;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:8px}
+.top nav a.feedback-nav{display:inline-flex;align-items:center;gap:6px;background:var(--warm-soft);color:var(--warm);
+  border:1px solid color-mix(in srgb,var(--warm) 22%,transparent);border-radius:999px;font-weight:750;padding:8px 13px;white-space:nowrap}
+.top nav a.feedback-nav:hover{background:var(--voice-bg);border-color:var(--warm)}
 .saved-btn{display:inline-flex;align-items:center;gap:5px;border:0;background:none;font-size:13.5px;color:var(--ink-2);padding:6px 10px;border-radius:8px}
 .saved-btn:hover{background:var(--surface-2)}
 .saved-btn b{font-size:12px;background:var(--warm);color:#fff;border-radius:999px;padding:0 6px;line-height:18px}
-@media (max-width:600px){.top nav a{display:none}}
+@media (max-width:600px){.top nav{gap:0}.top nav a:not(.feedback-nav){display:none}.top nav a.feedback-nav{font-size:12.5px;padding:7px 10px}
+  .top nav .saved-btn{justify-content:center;min-width:32px;padding:6px 7px}.top nav .saved-btn span{display:none}
+  .top nav #savedBtn{position:relative}.top nav #savedBtn b{position:absolute;right:-2px;top:-4px;min-width:15px;padding:0 3px;
+    font-size:9px;line-height:15px;text-align:center}}
 /* 하트 */
 .heart{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);
   display:grid;place-items:center;color:#fff;z-index:1}
@@ -76,12 +91,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .top nav a:hover{background:var(--surface-2);color:var(--ink)}
 
 /* ── 검색 영역 ─────────────────────────── */
-.hero{padding:44px 0 26px;transition:padding .25s}
-body.has-result .hero{padding:10px 0 14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,.85fr);align-items:center;gap:clamp(22px,4vw,54px);
+  margin:20px 0 22px;padding:clamp(24px,3vw,42px);background:var(--hero-bg);border:1px solid var(--line);
+  border-radius:28px;box-shadow:var(--shadow);transition:padding .25s}
+.hero-main{min-width:0}
+body.has-result .hero{display:block;padding:14px 18px;margin:8px 0 14px;border-radius:20px}
 .hero h1{font-size:clamp(26px,4.2vw,40px);line-height:1.25;margin:0 0 10px;letter-spacing:-.035em;font-weight:750}
 .hero h1 em{font-style:normal;color:var(--accent)}
 .hero p.lead{margin:0 0 26px;color:var(--ink-2);font-size:16px}
 body.has-result .hero h1, body.has-result .hero p.lead{display:none}
+.voice-card{background:var(--voice-bg);border:1px solid color-mix(in srgb,var(--warm) 24%,transparent);
+  border-radius:24px;padding:24px;box-shadow:0 12px 26px rgba(158,93,41,.1)}
+.voice-card .eyebrow,.footer-voice .eyebrow{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--warm);margin-bottom:12px}
+.voice-card h2{font-size:clamp(21px,2.2vw,28px);line-height:1.28;letter-spacing:-.03em;margin:0 0 10px}
+.voice-card p{font-size:14px;line-height:1.6;color:var(--ink-2);margin:0 0 22px}
+.voice-card a,.footer-voice a{display:inline-flex;align-items:center;justify-content:center;gap:16px;background:var(--warm);
+  border:1px solid var(--warm);border-radius:12px;color:var(--warm-ink);text-decoration:none;font-size:15px;font-weight:800;padding:11px 17px}
+.voice-card a:hover,.footer-voice a:hover{filter:brightness(1.08);transform:translateY(-1px)}
+body.has-result .voice-card{display:none}
+@media(max-width:1000px){.hero{grid-template-columns:1fr}.voice-card{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .voice-card .eyebrow{width:100%;margin:0}.voice-card h2{margin:0}.voice-card p{flex:1;min-width:180px;margin:0}.voice-card a{margin-left:auto}}
+@media(max-width:600px){.wrap{padding:0 16px}.hero{margin:12px 0 18px;padding:20px;border-radius:22px;gap:20px}
+  .hero h1{font-size:clamp(25px,7vw,34px)}.hero p.lead{font-size:14.5px;margin-bottom:20px}
+  .voice-card{display:block;padding:18px;border-radius:18px}.voice-card .eyebrow{margin-bottom:7px}
+  .voice-card h2{font-size:21px;margin:0 0 5px}.voice-card p{font-size:13px;margin:0 0 12px}
+  .voice-card a{width:100%;justify-content:space-between}}
 
 .search{display:flex;align-items:center;gap:6px;background:var(--surface);border:1.5px solid var(--line);
   border-radius:999px;padding:6px 6px 6px 20px;box-shadow:var(--shadow);max-width:760px}
@@ -326,6 +360,11 @@ body.has-result .adfit-mid{margin:2px auto 10px}
 @media (max-width:1807px),(max-height:679px){.adrail{display:none}}
 .adfit-mid{margin:20px auto 8px}
 footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:12.5px;color:var(--muted);line-height:1.7}
+.footer-voice{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:26px 0 22px;padding:20px 24px;
+  border:1px solid var(--accent-line);border-radius:20px;background:linear-gradient(110deg,var(--accent-soft),var(--blue-soft))}
+.footer-voice .eyebrow{color:var(--accent);margin:0 0 3px}.footer-voice h2{margin:0;font-size:21px;letter-spacing:-.025em}
+.footer-voice p{margin:4px 0 0;color:var(--ink-2);font-size:13.5px}.footer-voice a{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);flex:none}
+@media(max-width:700px){.footer-voice{display:block;padding:20px}.footer-voice h2{font-size:19px}.footer-voice a{margin-top:14px;width:100%;justify-content:space-between}}
 footer b{color:var(--ink-2)}
 .foot-nav{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
 .foot-nav a{color:var(--ink-2);font-weight:600;text-decoration:none}
@@ -382,7 +421,8 @@ body.has-result .qrow{display:none}
 body.has-result .home-btn{display:inline-flex}
 .home{margin:6px 0 34px}
 body.has-result .home{display:none}
-.home h2{font-size:17px;margin:22px 0 10px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+.home h2{font-size:17px;margin:22px 0 10px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px;
+  border-left:4px solid var(--accent);padding-left:10px}
 .home h2 small{font-size:12.5px;color:var(--muted);font-weight:500}
 /* 첫 화면 카드: 가로 스크롤 대신 격자 — 넓은 PC 6칸·PC 4칸·태블릿 3칸·폰 2칸, 두 줄만 보이고 '더 보기' */
 .hgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
@@ -397,8 +437,9 @@ body.has-result .home{display:none}
 .hshuffle:hover{border-color:var(--accent);color:var(--accent)}
 .hmore:hover{border-color:var(--accent);color:var(--accent)}
 .hcard{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;overflow:hidden;
-  padding:0;font:inherit;color:var(--ink);display:flex;flex-direction:column;min-width:0}
-.hcard:hover{border-color:var(--accent-line)}
+  padding:0;font:inherit;color:var(--ink);display:flex;flex-direction:column;min-width:0;box-shadow:0 2px 8px rgba(20,74,91,.04);
+  transition:transform .15s,box-shadow .15s,border-color .15s}
+.hcard:hover{border-color:var(--accent-line);transform:translateY(-2px);box-shadow:var(--shadow)}
 .hcard .badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:700;
   background:var(--olive-soft);color:var(--olive);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .hcard .badge.fest{background:var(--warm-soft);color:var(--warm)}
@@ -414,13 +455,26 @@ body.has-result .home{display:none}
 .wxd-place .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .wxd-place select{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--surface);color:var(--ink)}
 .wxd-place select.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-.wxd-now{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:var(--surface-2)}
+.wxd-now{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(115deg,var(--blue-soft),var(--accent-soft))}
 .wxd-now .ic{font-size:40px;line-height:1}
 .wxd-now .t{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
 .wxd-now .d{font-size:13px;color:var(--muted);line-height:1.6}
 .wxd-now .d b{color:var(--ink);font-size:14.5px}
-.wxd-hours{display:grid;grid-auto-flow:column;grid-auto-columns:52px;gap:4px;overflow-x:auto;padding:10px 0 4px;margin:0 0 6px;scrollbar-width:thin}
+.wxd-hours-head{display:flex;align-items:center;gap:10px;margin:14px 0 2px;font-size:13px}
+.wxd-hours-head>b{font-size:13.5px}.wxd-hour-hint{display:none;color:var(--accent);font-size:12px;font-weight:700}
+.wxd-hour-controls{display:none;margin-left:auto;gap:5px}
+.wxd-hour-controls button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--accent-line);
+  border-radius:50%;background:var(--surface);color:var(--accent);font-size:16px;line-height:1}
+.wxd-hour-controls button:disabled{opacity:.35;cursor:default}
+.wxd-hours-group.has-more .wxd-hour-hint{display:inline}.wxd-hours-group.has-more .wxd-hour-controls{display:flex}
+.wxd-hours-shell{position:relative}.wxd-hours-shell::after{content:"";position:absolute;right:0;top:0;bottom:0;width:42px;
+  background:linear-gradient(90deg,transparent,var(--surface));pointer-events:none;opacity:0;transition:opacity .15s}
+.wxd-hours-group.has-more:not(.at-end) .wxd-hours-shell::after{opacity:1}
+.wxd-hours{display:grid;grid-auto-flow:column;grid-auto-columns:52px;gap:4px;overflow-x:auto;padding:10px 0 4px;margin:0 0 6px;
+  scrollbar-width:none;overscroll-behavior-inline:contain;scroll-snap-type:x proximity}
+.wxd-hours::-webkit-scrollbar{display:none}
 .wxd-hours div{text-align:center;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;padding:4px 0}
+.wxd-hours>div{scroll-snap-align:start}
 .wxd-hours i{font-style:normal;font-size:18px}
 .wxd-hours b{color:var(--ink);font-size:13px}
 .wxd-hours em{font-style:normal;color:var(--blue);font-size:11px;min-height:13px}
@@ -466,9 +520,13 @@ body.has-result .home{display:none}
 .crowd p{margin:8px 0 0;font-size:12px;color:var(--muted)}
 
 /* ── 피드백 ─────────────────────────────── */
-.fb{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0 6px;font-size:13.5px;color:var(--ink-2)}
+.fb{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;margin:18px 0 6px;padding:14px 16px;
+  border:1px solid var(--accent-line);border-radius:14px;background:var(--accent-soft);font-size:13.5px;color:var(--ink-2)}
 .fb button,.fbd button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600}
 .fb button[aria-pressed="true"],.fbd button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.fb a{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;padding:8px 13px;border-radius:10px;
+  background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:750}
+@media(max-width:600px){.fb a{width:100%;margin-left:0}}
 .fbd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;font-size:13px;color:var(--muted)}
 .fbd button{padding:5px 12px}
 
@@ -486,10 +544,11 @@ body.has-result .home{display:none}
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><i><svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22a9 9 0 0 1 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="11" r="3" fill="#fdba74"/></svg></i>반나절<small>말로 찾는 여행 코스</small></a>
-    <nav><button type="button" class="saved-btn home-btn" id="homeBtn" aria-label="처음 화면으로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span>처음으로</span></button><button type="button" class="saved-btn" id="wxBtn" aria-haspopup="dialog" aria-label="날씨 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M18.4 5.6l-1 1"/><path d="M8.5 11a3.5 3.5 0 0 1 6.6-1.6"/><path d="M7 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 7 20z"/></svg><span>날씨</span></button><button type="button" class="saved-btn" id="savedBtn" aria-haspopup="dialog"></button><a href="/lab" title="검색 방식을 나란히 비교해 보는 화면">검색 실험실</a></nav>
+    <nav><button type="button" class="saved-btn home-btn" id="homeBtn" aria-label="처음 화면으로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span>처음으로</span></button><button type="button" class="saved-btn" id="wxBtn" aria-haspopup="dialog" aria-label="날씨 보기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M18.4 5.6l-1 1"/><path d="M8.5 11a3.5 3.5 0 0 1 6.6-1.6"/><path d="M7 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 7 20z"/></svg><span>날씨</span></button><button type="button" class="saved-btn" id="savedBtn" aria-haspopup="dialog" aria-label="저장한 곳 보기"></button><a href="/lab" title="검색 방식을 나란히 비교해 보는 화면">검색 실험실</a><a class="feedback-nav" href="/contact" data-inquiry><span aria-hidden="true">✎</span> 의견 보내기</a></nav>
   </header>
 
   <section class="hero">
+    <div class="hero-main">
     <h1>지금 상황을 말하면,<br><em>갈 곳과 반나절 코스</em>를 찾아 드려요</h1>
     <p class="lead">“비 오는 날 아이랑 갈 만한 실내”처럼 편하게 적어 주세요. 한국관광공사 관광정보에서 찾습니다.</p>
     <form class="search" id="f" role="search">
@@ -501,9 +560,15 @@ body.has-result .home{display:none}
     <div class="row">
       <button type="button" class="region-btn" id="regionBtn" aria-haspopup="dialog"></button>
       <button type="button" class="region-btn" id="nearBtn"></button>
-      <a class="region-btn" href="/contact" data-inquiry style="text-decoration:none">문의·개선 제안</a>
     </div>
     <div id="qrows"></div>
+    </div>
+    <aside class="voice-card" aria-labelledby="voiceTitle">
+      <span class="eyebrow">여행자 의견함</span>
+      <h2 id="voiceTitle">불편했던 점이 있었나요?</h2>
+      <p>찾기 어려운 장소나 아쉬운 기능을 알려 주세요. 확인하고 가능한 것부터 개선하겠습니다.</p>
+      <a href="/contact" data-inquiry>문의·개선 제안 보내기 <span aria-hidden="true">↗</span></a>
+    </aside>
   </section>
 
   <!-- 광고: 중간(검색창 아래) -->
@@ -526,6 +591,12 @@ body.has-result .home{display:none}
   <div class="adfit" id="adSlot" aria-label="광고"><ins class="kakao_ad_area" style="display:block;max-width:100%" data-ad-unit="DAN-30fMubWb77Sswjvi" data-m-unit="DAN-05aYFOoiSIa6Ch4w" data-ad-width="728" data-ad-height="90"></ins></div>
 
   <div class="adrail" id="adRail" aria-label="광고"></div>
+
+  <section class="footer-voice" aria-labelledby="footerVoiceTitle">
+    <div><span class="eyebrow">반나절을 함께 다듬어요</span><h2 id="footerVoiceTitle">이용하며 불편한 점이 있었나요?</h2>
+      <p>오류, 검색 결과, 여행 코스에 관한 의견을 편하게 남겨 주세요.</p></div>
+    <a href="/contact" data-inquiry>의견 보내기 <span aria-hidden="true">→</span></a>
+  </section>
 
   <footer>
     <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
@@ -834,6 +905,17 @@ function openWx(){
   if (!$("#wxDlg").open) openSheet($("#wxDlg"));
   renderWx();
 }
+function syncWxHours(){
+  const track = $("#wxDlg .wxd-hours"), group = $("#wxDlg .wxd-hours-group");
+  if (!track || !group) return;
+  const max = Math.max(0, track.scrollWidth - track.clientWidth);
+  const more = max > 2, atStart = track.scrollLeft <= 2, atEnd = track.scrollLeft >= max - 2;
+  group.classList.toggle("has-more", more);
+  group.classList.toggle("at-end", atEnd);
+  group.querySelector('[data-hour-move="-1"]').disabled = !more || atStart;
+  group.querySelector('[data-hour-move="1"]').disabled = !more || atEnd;
+}
+window.addEventListener("resize", syncWxHours);
 async function renderWx(){
   const dlg = $("#wxDlg");
   const head = `<div class="rs-head"><h2>${wxPlace ? esc(wxPlace.label) + " 날씨" : "날씨"}</h2><button type="button" aria-label="닫기" data-close>×</button></div>`;
@@ -855,8 +937,12 @@ async function renderWx(){
   const nowBox = n ? `<div class="wxd-now"><span class="ic">${wxIcon(n.wf)}</span>
       <span class="t">${n.tmp}°</span>
       <span class="d"><b>${esc(n.wf || "")}</b><br>비 올 확률 ${n.pop}%${n.reh != null ? ` · 습도 ${Math.round(n.reh)}%` : ""}${n.wsd != null ? ` · 바람 ${n.wsd}m/s` : ""}</span></div>` : "";
-  const hours = (w.hours || []).length ? `<div class="wxd-hours" aria-label="시간별 날씨">${w.hours.map((h, i) =>
-      `<div><span>${i ? (h.h === 0 ? "내일" : h.h + "시") : "지금"}</span><i>${wxIcon(h.wf)}</i><b>${h.tmp}°</b><em>${h.pop >= 30 ? h.pop + "%" : ""}</em></div>`).join("")}</div>` : "";
+  const hours = (w.hours || []).length ? `<div class="wxd-hours-group"><div class="wxd-hours-head">
+      <b>시간별 날씨</b><span class="wxd-hour-hint">옆으로 넘겨 더 보기 →</span>
+      <div class="wxd-hour-controls"><button type="button" data-hour-move="-1" aria-label="이전 시간 보기">←</button>
+      <button type="button" data-hour-move="1" aria-label="다음 시간 보기">→</button></div></div>
+      <div class="wxd-hours-shell"><div class="wxd-hours" role="region" tabindex="0" aria-label="시간별 날씨, 좌우로 이동 가능">${w.hours.map((h, i) =>
+      `<div><span>${i ? (h.h === 0 ? "내일" : h.h + "시") : "지금"}</span><i>${wxIcon(h.wf)}</i><b>${h.tmp}°</b><em>${h.pop >= 30 ? h.pop + "%" : ""}</em></div>`).join("")}</div></div></div>` : "";
   const today = ymd(new Date()), tmr = ymd(new Date(Date.now() + 864e5));
   const days = w.days.map(d => {
     const dn = d.date === today ? "오늘" : d.date === tmr ? "내일" : d.dow + "요일";
@@ -881,6 +967,8 @@ async function renderWx(){
     : `<div class="wxd-tip sunny"><span>🌤️ 이번 주말은 비 소식이 없어요. 걷기 좋은 곳을 찾아볼까요?</span><button class="btn" type="button" data-wxq="걷기 좋은 산책길">산책길 찾기</button></div>`;
   const src = `기상청 단기예보(동네 단위)${w.mid_ok ? ` · 4일 뒤부터는 중기예보(${esc(w.region || "")}, 기온은 ${esc(w.city || "")} 기준)` : " · 4일 뒤 예보는 준비 중이에요"}. 발표 ${esc(w.base.slice(9, 11))}시 기준이라 실제와 다를 수 있어요.`;
   dlg.innerHTML = `<div class="wxd">${head}${wxPlaceBar()}${nowBox}${hours}<div class="wxd-days">${days}</div>${tip}<p class="wxd-src">${src}</p></div>`;
+  dlg.querySelector(".wxd-hours")?.addEventListener("scroll", syncWxHours, {passive:true});
+  syncWxHours();
 }
 $("#wxBtn").onclick = openWx;
 $("#wxDlg").addEventListener("change", e => {
@@ -891,6 +979,12 @@ $("#wxDlg").addEventListener("change", e => {
   wxSave(); renderWx();
 });
 $("#wxDlg").addEventListener("click", async e => {
+  const move = e.target.closest("[data-hour-move]");
+  if (move){
+    const track = $("#wxDlg .wxd-hours");
+    track?.scrollBy({left:Number(move.dataset.hourMove) * Math.max(180, track.clientWidth * .75), behavior:"smooth"});
+    return;
+  }
   if (e.target.closest("[data-wxnear]")){
     if (!navigator.geolocation){ toast("이 브라우저는 위치를 지원하지 않아요."); return; }
     const b = e.target.closest("[data-wxnear]");
@@ -1624,7 +1718,7 @@ function renderResults(){
     <div class="fb" id="fbSearch">찾던 결과였나요?
       <button type="button" data-fbs="1" aria-pressed="${fbState(state.last?.query, null) === 1}">👍 네</button>
       <button type="button" data-fbs="-1" aria-pressed="${fbState(state.last?.query, null) === -1}">👎 아니요</button>
-      <a href="/contact" data-inquiry>자세히 알려주기</a></div>`;
+      <a href="/contact" data-inquiry>아쉬운 점 자세히 알려주기 →</a></div>`;
   $("#pane").querySelectorAll("[data-card]").forEach(c => {
     c.onmouseenter = () => {
       document.querySelector(`[data-mk="${c.dataset.card}"]`)?.classList.add("on");

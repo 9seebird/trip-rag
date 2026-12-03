@@ -114,6 +114,7 @@ bash scripts/install_cron.sh      # cron 등록
 문의·개선 제안은 별도 `/contact` 화면에서 접수한다. 이메일은 답변을 원하는 경우에만 동의 후 입력한다.
 기존 `/admin` 의 **문의·의견** 화면에서 최근 30건씩 조회하고 상태·내부 메모를 관리한다.
 운영 방식과 보관·삭제 기준은 [`docs/inquiries.md`](docs/inquiries.md)에 정리했다.
+공개 화면의 색상·의견 진입점·날씨 가로 이동 기준은 [`docs/ui-refresh.md`](docs/ui-refresh.md)에 정리했다.
 
 ## 검색 평가 — 하이브리드를 기본으로 둔 근거
 

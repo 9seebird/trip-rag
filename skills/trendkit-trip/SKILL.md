@@ -34,3 +34,11 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - 접수 내용·이메일은 운영 DB에서 180일 경과 후 삭제한다. API 시작·접수·관리 조회와 `scripts/daily_collect.sh`의 `ingest.prune_inquiries`가 정리한다. DB 백업은 로컬 14일·NAS 최대 60일 보관되므로 공개 안내에 백업 잔존 기간을 반영했다.
 - 배포 시 API 이미지 재빌드가 필요하고 시작 마이그레이션 `007_inquiries.sql` 적용 여부를 `docker logs --tail 50 triprag-prod-api`로 확인한다. 문의 정리만 검증할 때 전체 수집 스크립트를 돌리지 않는다. TourAPI 한도가 소비된다.
 - `static/sw.js`는 `/`만 오프라인 홈 캐시로 갱신한다. `/contact`·지역·장소 페이지를 홈 캐시에 쓰지 않는다.
+
+## 공개 UI · 날씨 가로 이동 (2026-12-03)
+
+- `docs/ui-refresh.md`를 읽고 화면별 진입점과 색상 기준을 확인한다. 첫 화면의 작은 문의 칩 대신 `static/index.html`의 `voice-card`, 상단 `feedback-nav`, 광고 아래 `footer-voice`를 쓴다. 검색 결과에서도 상단 버튼과 결과 아래 자세한 의견 링크를 유지한다.
+- `app/pages.py`의 지역·축제·테마·장소 페이지는 상단 의견 버튼과 하단 `feedback-band`를 쓴다. `static/contact.html`, `static/admin.html`, `static/lab.html`도 같은 하늘색·청록색 팔레트로 맞췄다.
+- 날씨의 `.wxd-hours`는 스크롤바를 숨기고 내용이 넘칠 때만 힌트·좌우 버튼·끝 페이드를 표시한다. `syncWxHours()`가 렌더링·스크롤·창 크기 변경 후 상태를 갱신한다. 날씨 API 응답 구조는 그대로다.
+- 모바일 결과 화면은 상단 공간이 좁아져 `처음으로`·날씨·저장의 글자만 숨긴다. 저장 건수는 아이콘 위에 겹쳐 표시해 너비를 늘리지 않는다. 아이콘의 접근성 이름과 글자가 있는 의견 버튼은 유지한다. 320px·390px에서 오른쪽 잘림을 확인한다.
+- PWA 배경·테마색을 바꿔 `static/manifest.webmanifest`와 `static/sw.js`의 `banajeol-v3`를 함께 갱신했다. 광고 단위·위치는 건드리지 않는다.
