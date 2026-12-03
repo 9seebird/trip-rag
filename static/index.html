@@ -368,6 +368,9 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-map-legend span{display:inline-flex;align-items:center;gap:5px}
 .lodging-map-legend i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:10px;font-style:normal;font-weight:800}
 .lodging-map-legend .base i{background:var(--warm);color:#fff}
+.lodging-map-selection{min-height:34px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
+  background:var(--surface);color:var(--ink-2);font-size:12.5px;line-height:1.5}
+.lodging-map-selection a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .lodging-pin{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border:2px solid var(--surface);border-radius:99px;
   background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 7px rgba(0,0,0,.28);font:800 12px/1 sans-serif;cursor:pointer}
 .lodging-pin.base{min-width:36px;background:var(--warm);color:#fff;cursor:default}
@@ -1833,7 +1836,8 @@ function lodgingPanel(id, title){
   const mapHtml = result?.status === "ok" && result.items?.length && result.center &&
     state.kakaoConfigured && !state.kakaoFailed
     ? `<div class="lodging-map-wrap"><div class="lodging-map" data-lodging-map="${Number(id)}" aria-label="기준 장소와 주변 숙소 위치 지도"></div>
-        <p class="lodging-map-legend"><span class="base"><i>기준</i>선택한 장소</span><span><i>1</i>번호는 목록과 같아요. 같은 위치는 묶어 표시해요.</span></p></div>` : "";
+        <p class="lodging-map-legend"><span class="base"><i>기준</i>선택한 장소</span><span><i>1</i>번호는 목록과 같아요. 같은 위치는 묶어 표시해요.</span></p>
+        <div class="lodging-map-selection" data-lodging-selected aria-live="polite">지도 번호를 누르면 숙소 이름과 카카오맵 링크를 볼 수 있어요.</div></div>` : "";
   const body = !result ? "" : result.status === "loading" ? '<p class="lodging-help">주변 숙소를 찾는 중…</p>'
     : result.status === "ok" && result.items?.length
       ? `${mapHtml}<div class="lodging-list">${result.items.map((h, index) => {
@@ -1889,7 +1893,20 @@ function renderLodgingMaps(){
       const names = group.indices.map(i => result.items[i - 1].name);
       const button = pin(group.lat, group.lon, label, `${atCenter ? "base" : "hotel"} ${group.indices.length > 1 ? "cluster" : ""}`, () => {
         const rows = group.indices.map(i => el.closest(".lodging-panel")?.querySelector(`[data-lodging-index="${i}"]`)).filter(Boolean);
-        rows[0]?.scrollIntoView({behavior: "auto", block: "nearest"});
+        const selected = el.closest(".lodging-map-wrap")?.querySelector("[data-lodging-selected]");
+        if (selected){
+          selected.replaceChildren();
+          group.indices.forEach((i, n) => {
+            if (n) selected.append(" · ");
+            const hotel = result.items[i - 1];
+            const link = document.createElement("a");
+            link.href = hotel.kakao_url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = `${i}. ${hotel.name} ↗`;
+            selected.append(link);
+          });
+        }
         rows.forEach(row => row.classList.add("focus"));
         setTimeout(() => rows.forEach(row => row.classList.remove("focus")), 1600);
       });
