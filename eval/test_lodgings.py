@@ -36,9 +36,12 @@ class KakaoResponse:
     def json(self):
         return {"documents": [
             {"place_name": "숙소 A", "road_address_name": "서울 종로구", "distance": "420",
-             "place_url": "http://place.map.kakao.com/123", "rating": 5, "price": 10000},
+             "x": "126.981", "y": "37.572", "place_url": "http://place.map.kakao.com/123",
+             "rating": 5, "price": 10000},
             {"place_name": "위험 링크", "distance": "200",
-             "place_url": "https://example.com/redirect"},
+             "x": "126.982", "y": "37.573", "place_url": "https://example.com/redirect"},
+            {"place_name": "잘못된 좌표", "distance": "200", "x": "nan", "y": "37.573",
+             "place_url": "https://place.map.kakao.com/999"},
         ]}
 
 
@@ -53,6 +56,7 @@ class LodgingsTests(unittest.TestCase):
             "radius": 10000, "sort": "distance", "size": 6})
         self.assertEqual(result, {"status": "ok", "items": [
             {"name": "숙소 A", "addr": "서울 종로구", "distance_m": 420,
+             "lat": 37.572, "lon": 126.981,
              "kakao_url": "https://place.map.kakao.com/123"}]})
         log.assert_called_once()
 
@@ -70,7 +74,8 @@ class LodgingsTests(unittest.TestCase):
         with patch.object(main, "connect", return_value=conn), \
              patch.object(main.kakao, "lodgings", return_value={"status": "ok", "items": []}) as find:
             response = Response()
-            self.assertEqual(main.lodgings(response, 123), {"status": "ok", "items": []})
+            self.assertEqual(main.lodgings(response, 123), {"status": "ok", "items": [],
+                                                            "center": {"lat": 37.57, "lon": 126.98}})
             self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertIn("WHERE content_id = %s", conn.sql)
         find.assert_called_once_with(conn, 37.57, 126.98)

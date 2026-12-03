@@ -362,8 +362,19 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lodging-head h3{font-size:16px;margin:2px 0 0}.lodging-head p{font-size:12.5px;color:var(--ink-2);margin:4px 0 0}
 .lodging-head button{flex:none;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
+.lodging-map-wrap{margin-top:14px}
+.lodging-map{height:240px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.lodging-map-legend{display:flex;align-items:center;gap:12px;margin:7px 0 0;color:var(--ink-2);font-size:12px}
+.lodging-map-legend span{display:inline-flex;align-items:center;gap:5px}
+.lodging-map-legend i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:10px;font-style:normal;font-weight:800}
+.lodging-map-legend .base i{background:var(--warm);color:#fff}
+.lodging-pin{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border:2px solid var(--surface);border-radius:99px;
+  background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 7px rgba(0,0,0,.28);font:800 12px/1 sans-serif;cursor:pointer}
+.lodging-pin.base{min-width:36px;background:var(--warm);color:#fff;cursor:default}
 .lodging-list{display:grid;gap:9px;margin-top:15px}
 .lodging-item{padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.lodging-item.focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-line)}
+.lodging-index{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:11px}
 .lodging-item b{font-size:14px}.lodging-item small{display:block;margin:3px 0 9px;color:var(--ink-2);font-size:12px}
 .lodging-links{display:flex;flex-wrap:wrap;gap:6px}
 .lodging-links a{padding:6px 8px;border:1px solid var(--accent-line);border-radius:8px;color:var(--accent);font-size:12px;font-weight:700;text-decoration:none}
@@ -662,7 +673,7 @@ const EXAMPLES = [
 ];
 const FIELD = {indoor:"실내/실외", pet:"반려동물 동반", baby:"아이 동반", access:"무장애", types:"장소 유형", area:"지역", side:"방향", city:"시군"};
 const state = {area: null, near: null, regions: [], items: [], last: null, course: null,
-               map: null, overlays: [], line: null, kakao: false};
+               map: null, overlays: [], line: null, kakao: false, kakaoConfigured: false, kakaoFailed: false};
 
 document.addEventListener("click", e => {
   const link = e.target.closest("a[data-inquiry]");
@@ -713,6 +724,7 @@ async function boot(){
   try { cfg = await api("/api/config"); } catch (e) { console.warn(e); }
   state.regions = cfg.regions || [];
   renderRegions(); renderNear();
+  state.kakaoConfigured = !!cfg.kakao_js_key;
   if (cfg.kakao_js_key) loadKakao(cfg.kakao_js_key);
 
   const p = new URLSearchParams(location.search);
@@ -1195,8 +1207,13 @@ function loadKakao(key){
     state.map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
     setMapLive(!matchMedia("(pointer:coarse)").matches);
     if (state.pending) { state.pending(); state.pending = null; }
+    renderLodgingMaps();
   });
-  s.onerror = () => console.warn("카카오 지도를 불러오지 못했습니다 (키·도메인 등록 확인)");
+  s.onerror = () => {
+    state.kakaoFailed = true;
+    updateLodgingPanels();
+    console.warn("카카오 지도를 불러오지 못했습니다 (키·도메인 등록 확인)");
+  };
   document.head.appendChild(s);
 }
 
@@ -1811,13 +1828,17 @@ function factBlock(title, info, fields){
 const lodgingState = new Map();
 function lodgingPanel(id, title){
   const result = lodgingState.get(String(id));
+  const mapHtml = result?.status === "ok" && result.items?.length && result.center &&
+    state.kakaoConfigured && !state.kakaoFailed
+    ? `<div class="lodging-map-wrap"><div class="lodging-map" data-lodging-map="${Number(id)}" aria-label="기준 장소와 주변 숙소 위치 지도"></div>
+        <p class="lodging-map-legend"><span class="base"><i>기준</i>선택한 장소</span><span><i>1</i>번호는 아래 숙소 목록과 같아요</span></p></div>` : "";
   const body = !result ? "" : result.status === "loading" ? '<p class="lodging-help">주변 숙소를 찾는 중…</p>'
     : result.status === "ok" && result.items?.length
-      ? `<div class="lodging-list">${result.items.map(h => {
+      ? `${mapHtml}<div class="lodging-list">${result.items.map((h, index) => {
           const q = encodeURIComponent(h.name);
           const naver = encodeURIComponent(`${h.name} ${h.addr || ""} 숙소 예약`.trim());
           const dist = h.distance_m < 1000 ? `${h.distance_m}m` : `${(h.distance_m / 1000).toFixed(1)}km`;
-          return `<div class="lodging-item"><b>${esc(h.name)}</b><small>${esc(h.addr)} · 직선 거리 약 ${dist}</small>
+          return `<div class="lodging-item" data-lodging-index="${index + 1}"><b><span class="lodging-index">${index + 1}</span>${esc(h.name)}</b><small>${esc(h.addr)} · 직선 거리 약 ${dist}</small>
             <div class="lodging-links"><a href="${esc(h.kakao_url)}" target="_blank" rel="noopener noreferrer">카카오맵 ↗</a>
               <a href="https://nol.yanolja.com/discovery/list/search/PRODUCT_CATEGORY_KOREA_ACCOMMODATION?q=${q}" target="_blank" rel="noopener noreferrer">NOL 검색 ↗</a>
               <a href="https://www.yeogi.com/domestic-accommodations?keyword=${q}" target="_blank" rel="noopener noreferrer">여기어때 검색 ↗</a>
@@ -1829,16 +1850,59 @@ function lodgingPanel(id, title){
       <p>가까운 숙소를 찾고 예약 사이트에서 가격을 확인해 보세요.</p></div>
       <button type="button" data-lodgings="${Number(id)}" ${result?.status === "loading" ? "disabled" : ""}>${result?.status === "ok" ? "다시 찾기" : "주변 숙소 찾기"}</button></div><div aria-live="polite">${body}</div></section>`;
 }
+const lodgingMapElements = new WeakSet();
+function renderLodgingMaps(){
+  if (!state.kakao) return;
+  document.querySelectorAll("[data-lodging-map]").forEach(el => {
+    if (lodgingMapElements.has(el) || !el.clientWidth) return;
+    const result = lodgingState.get(el.dataset.lodgingMap);
+    if (result?.status !== "ok" || !result.center) return;
+    const center = new kakao.maps.LatLng(result.center.lat, result.center.lon);
+    const map = new kakao.maps.Map(el, {center, level: 5});
+    map.setDraggable(false); map.setZoomable(false);
+    const bounds = new kakao.maps.LatLngBounds();
+    const pin = (lat, lon, label, cls, onClick) => {
+      const button = document.createElement(onClick ? "button" : "span");
+      button.className = `lodging-pin ${cls}`;
+      button.textContent = label;
+      if (onClick){ button.type = "button"; button.onclick = onClick; }
+      new kakao.maps.CustomOverlay({map, clickable: true, content: button,
+        position: new kakao.maps.LatLng(lat, lon), xAnchor: .5, yAnchor: .5, zIndex: onClick ? 2 : 3});
+      bounds.extend(new kakao.maps.LatLng(lat, lon));
+      return button;
+    };
+    pin(result.center.lat, result.center.lon, "기준", "base");
+    result.items.forEach((hotel, index) => {
+      const button = pin(hotel.lat, hotel.lon, String(index + 1), "hotel", () => {
+        const row = el.closest(".lodging-panel")?.querySelector(`[data-lodging-index="${index + 1}"]`);
+        if (row){
+          row.scrollIntoView({behavior: "smooth", block: "nearest"});
+          row.classList.add("focus");
+          setTimeout(() => row.classList.remove("focus"), 1600);
+        }
+      });
+      button.title = hotel.name;
+      button.setAttribute("aria-label", `${index + 1}번 숙소 ${hotel.name}`);
+    });
+    map.setBounds(bounds, 34, 34, 34, 34);
+    if (map.getLevel() < 3) map.setLevel(3);
+    lodgingMapElements.add(el);
+  });
+}
+function updateLodgingPanels(id){
+  document.querySelectorAll("[data-lodging-panel]").forEach(el => {
+    if (id != null && el.dataset.lodgingPanel !== String(id)) return;
+    el.outerHTML = lodgingPanel(el.dataset.lodgingPanel, el.dataset.lodgingTitle);
+  });
+  requestAnimationFrame(renderLodgingMaps);
+}
 async function loadLodgings(id){
   id = String(id);
   lodgingState.set(id, {status:"loading"});
-  const update = () => document.querySelectorAll(`[data-lodging-panel="${id}"]`).forEach(el => {
-    el.outerHTML = lodgingPanel(id, el.dataset.lodgingTitle);
-  });
-  update();
+  updateLodgingPanels(id);
   try { lodgingState.set(id, await api(`/api/lodgings?id=${encodeURIComponent(id)}`)); }
   catch (e) { lodgingState.set(id, {status:"unavailable"}); }
-  update();
+  updateLodgingPanels(id);
 }
 function detail(id){
   const r = state.items.find(x => String(x.content_id) === String(id))
@@ -1898,6 +1962,7 @@ function detail(id){
       ${fbBox}
     </div></div>`;
   if (!dlg.open) openSheet(dlg);             // 정보를 받아 와 다시 그릴 때는 이미 열려 있다
+  requestAnimationFrame(renderLodgingMaps);
 }
 $("#dlg").addEventListener("click", async e => {
   const f = e.target.closest("[data-fbd]");
@@ -2084,6 +2149,7 @@ function renderCourse(){
   $("#planDay").onchange = replan; $("#planMin").onchange = replan;
   placeMap();
   mapCourse(all);
+  requestAnimationFrame(renderLodgingMaps);
 }
 
 $("#pane").addEventListener("click", async e => {

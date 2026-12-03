@@ -313,7 +313,9 @@ def lodgings(response: Response, id: int = Query(..., ge=1, description="숙소�
             raise HTTPException(404, "기준 장소를 찾을 수 없습니다.")
         if row["lat"] is None or row["lon"] is None:
             return {"status": "no_location", "items": []}
-        return kakao.lodgings(conn, row["lat"], row["lon"])
+        return kakao.lodgings(conn, row["lat"], row["lon"]) | {
+            "center": {"lat": float(row["lat"]), "lon": float(row["lon"])}
+        }
 
 
 @app.get("/api/weather", dependencies=limited)

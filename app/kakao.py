@@ -10,6 +10,7 @@
 """
 import os
 import time
+import math
 from urllib.parse import urlparse
 
 import httpx
@@ -104,16 +105,21 @@ def lodgings(conn, lat, lon, radius_km=10, size=6):
         name = str(doc.get("place_name") or "").strip()
         try:
             distance_m = int(doc["distance"])
+            hotel_lat, hotel_lon = float(doc["y"]), float(doc["x"])
         except (KeyError, TypeError, ValueError):
             continue
         url = str(doc.get("place_url") or "")
         parsed = urlparse(url)
         if not name or distance_m < 0 or distance_m > params["radius"]:
             continue
+        if not (math.isfinite(hotel_lat) and math.isfinite(hotel_lon)
+                and -90 <= hotel_lat <= 90 and -180 <= hotel_lon <= 180):
+            continue
         if parsed.scheme not in ("http", "https") or parsed.netloc != "place.map.kakao.com":
             continue
         items.append({"name": name,
                       "addr": doc.get("road_address_name") or doc.get("address_name") or "",
                       "distance_m": distance_m,
+                      "lat": hotel_lat, "lon": hotel_lon,
                       "kakao_url": parsed._replace(scheme="https").geturl()})
     return {"status": "ok", "items": items}
