@@ -75,8 +75,16 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 
 - `docs/quality-audit-20261203.md`에 운영 15,395건의 유형·지역별 집계, 소개정보 실패 표본, 검색 6지역 점검을 기록했다. 이 수치는 해당 날짜 스냅샷이므로 다시 측정한다.
 - `eval/quality_audit.py`는 DB를 읽기 전용으로 열어 유형·지역·색인·최근 `detailIntro2` 호출을 집계하고 유형당 최대 3개, 총 최대 20개 실패 사례만 보여 준다. 쿼리 10초 제한을 지키며 TourAPI·LLM을 호출하지 않는다. 로그 원문 전체나 `ingest.intro_check`의 무제한 실패 목록을 운영에서 출력하지 않는다.
-- 운영 소개정보 실패 1,271건 중 레포츠 1,221건이다. 전체 소개정보 API 호출 15,434건 중 오류는 2건이었고, 실제 실패 표본 2건은 정상 응답 `totalCount=0`, 완료 표본 1건은 항목 1개였다. `ingest/fetch_intro.py`가 빈 항목도 `failed`로 기록하므로, 대량 재시도 전 빈 응답과 일시 오류를 구분해야 한다.
+- 운영 배포 전 스냅샷의 소개정보 실패 1,271건 중 레포츠 1,221건이다. 전체 소개정보 API 호출 15,434건 중 오류는 2건, 실패 표본 2건은 정상 응답 `totalCount=0`이었다. 새 `sql/008_intro_outcome.sql`과 `ingest/fetch_intro.py`는 이후의 빈 성공을 `unavailable/empty_items`, 실제 오류를 `failed/api_error:*`로 기록한다. 기존 1,271건은 과거 미분류로 남기고 `ingest/daily.py`가 신규 수집 뒤 남은 한도에서 하루 최대 20건씩 재확인한다. `--retry-failed`는 원인 기록된 오류, `--retry-legacy`는 과거 미분류다. 수정 시 `modifiedtime`·축제 기간 변경의 상태 초기화도 확인한다.
 - 예전 `eval/results.md`의 879건/Qwen 결과는 현재 전국 검색 점수가 아니다. `eval/labels.yaml` 20건 모두 미검수여서 `eval/run_eval.py`는 기본 실행 시 점수를 내지 않는다. `--include-unreviewed`는 별도 초안 결과만 만든다. `eval/national_questions.yaml`의 17지역 질문은 정답이 아닌 검수 초안이며, `eval/build_pool.py --questions ... --labels ... --only ...`로 기존 제주 정답과 분리해 후보를 생성한다. 사람 검수 완료 후에만 점수를 비교한다.
+- `eval/national_smoke.py`는 공개 검색 17지역 상위 5건을 6초 간격으로 조회해 지역 일치·빈 결과·완화 조건과 사람 검수 표를 만든다. 적합도 점수가 아니며 GPT/로컬 LLM 교체 근거로 쓰지 않는다. `docs/parking-and-quality-20261203.md`에 배포와 평가 한계를 기록했다.
+- 2026-12-03 공개 검색 17질문은 지역 일치 85/85·빈 결과 0이었지만 인천 걷기 질문에 카페가 섞였다. `app/extract.py`는 명시적 식당·카페 규칙 뒤에 산책 목적 질문용 `[12,28]` 유형을 뒀다. `eval/test_extract.py`에서 카페 명시가 우선하는지 확인한다. 이 변경 뒤의 적합성 점수는 아직 없다.
+
+## 주변 주차 정보 (2026-12-03, 미배포)
+
+- `GET /api/parking?id=...`는 DB에 저장된 기준 장소 좌표·TourAPI 주차 설명을 읽고, 버튼을 눌렀을 때만 `app/kakao.py::parking`의 카카오 `PK6` 반경 1.5km·최대 3건을 호출한다. 기존 `KAKAO_REST_KEY`/일일 한도를 숙소·키워드와 공유하며 새 주차 API 키나 환경변수는 없다. 정부 주차 API는 키가 서버에 없고 실제 응답 스키마가 미확인이라 미연동이다.
+- `static/index.html`·`static/trip.html`의 접힌 패널은 장소명·직선거리·카카오맵 링크, 기존 코스 지도 P1~P3 핀만 표시한다. 요금·운영시간·빈자리·도로 이동시간을 추정하지 않는다. 코스 경유지로 자동 넣지 않는다. `app/pages.py`의 장소 페이지는 `/?parking={id}`로 연다. 여러 날 카드의 주차 패널은 사진 옆 열이 아닌 카드 전체 너비로 두고 320px·390px 가로 넘침을 확인한다.
+- `app/course.py`와 `app/trip_plan.py`는 공통 식당 제외 정규식을 사용한다. SQL 별칭·후보 필터를 격리 PostgreSQL에서 검증한다. 배포는 API 재빌드와 시작 마이그레이션 `008_intro_outcome.sql`이 필요하다. API 시작 마이그레이션은 실패를 숨기지 않는다. `eval.test_intro_outcomes`·`eval.test_parking`·기존 코스/여러 날 테스트, JS 문법을 확인한다.
 
 
 ## 검색 발견·광고 폭 점검

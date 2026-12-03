@@ -37,6 +37,7 @@ AREA_KMH = {
 LLM_TIMEOUT = 12.0
 CAFE_CAT3 = "A05020900"
 CAFE_RE = r"(카페|커피|cafe|coffee|베이커리|디저트)"
+RESTRICTED_MEAL_RE = r"(구내식당|사내식당|직원식당|학생식당|급식소)"
 
 # 칸: (이름, 사람이 읽을 이름, 유형, 카페 여부(None=상관없음), 체류 분)
 SLOTS = {
@@ -165,6 +166,7 @@ def candidates(conn, anchor, slot, radius, exclude, k=4):
         cafe_sql = "AND (cat3 = %(cafe_cat)s OR title ~* %(cafe_re)s)"
     elif cafe is False:
         cafe_sql = "AND NOT (coalesce(cat3,'') = %(cafe_cat)s OR title ~* %(cafe_re)s)"
+    meal_sql = "AND NOT (title ~* %(restricted_meal)s)" if base == "meal" else ""
     sql = f"""
     SELECT * FROM (
       SELECT content_id, content_type, title, addr, lat, lon, image_url, overview, cat3, indoor, baby_ok,
@@ -174,12 +176,13 @@ def candidates(conn, anchor, slot, radius, exclude, k=4):
           cos(radians(%(lat)s)) * cos(radians(lat)) * power(sin(radians(lon - %(lon)s) / 2), 2))) AS km
       FROM places
       WHERE content_type = ANY(%(types)s) AND lat IS NOT NULL
-        AND NOT (content_id = ANY(%(exclude)s)) {cafe_sql}
+        AND NOT (content_id = ANY(%(exclude)s)) {cafe_sql} {meal_sql}
     ) t WHERE km <= %(radius)s ORDER BY km LIMIT %(k)s
     """
     return conn.execute(sql, dict(lat=anchor["lat"], lon=anchor["lon"], types=types,
                                   exclude=list(exclude), radius=radius, k=k,
-                                  cafe_cat=CAFE_CAT3, cafe_re=CAFE_RE)).fetchall()
+                                  cafe_cat=CAFE_CAT3, cafe_re=CAFE_RE,
+                                  restricted_meal=RESTRICTED_MEAL_RE)).fetchall()
 
 
 def gather(conn, anchor, radius):

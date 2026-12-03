@@ -40,6 +40,7 @@ PICK = """
 SELECT content_id, content_type, title
 FROM places
 WHERE intro_status = %s AND (%s = 0 OR content_type = %s)
+  AND (%s::boolean IS NULL OR (intro_reason IS NULL) = %s::boolean)
 ORDER BY priority, array_position(%s::int[], area_code) NULLS LAST, content_id
 LIMIT %s
 """
@@ -85,7 +86,8 @@ def save(conn, cid, ctype, d):
              menu = COALESCE(%s, menu),
              pet_allowed = COALESCE(%s, pet_allowed),
              baby_ok = COALESCE(%s, baby_ok),
-             intro_status = 'done', intro_tries = intro_tries + 1
+             intro_status = 'done', intro_reason = NULL, intro_checked_at = now(),
+             intro_tries = intro_tries + 1
            WHERE content_id = %s""",
         (json.dumps({k: v for k, v in d.items() if v not in (None, "")}, ensure_ascii=False),
          g("usetime"), g("restdate"), g("parking"), g("usefee"), g("infocenter"), g("menu"),
@@ -94,20 +96,37 @@ def save(conn, cid, ctype, d):
     )
 
 
+def record_empty(conn, cid):
+    """요청은 성공했지만 원천 소개정보 항목 자체가 없다."""
+    conn.execute("""UPDATE places SET intro_status='unavailable', intro_reason='empty_items',
+                   intro_checked_at=now(), intro_tries=intro_tries+1 WHERE content_id=%s""", (cid,))
+
+
+def record_error(conn, cid, error: TourApiError):
+    """실제로 실패한 API 호출만 재시도 대상에 둔다. 비밀이 들어갈 수 있는 응답 전문은 저장하지 않는다."""
+    code = str(error.code)[:60]
+    conn.execute("""UPDATE places SET intro_status='failed', intro_reason=%s,
+                   intro_checked_at=now(), intro_tries=intro_tries+1 WHERE content_id=%s""",
+                 (f"api_error:{code}", cid))
+
+
 def report(conn):
     print("\n소개정보 진행")
     rows = conn.execute("""
         SELECT content_type, count(*) total,
                count(*) FILTER (WHERE intro_status='done') done,
                count(*) FILTER (WHERE intro_status='pending') pending,
-               count(*) FILTER (WHERE intro_status='failed') failed,
+               count(*) FILTER (WHERE intro_status='unavailable') unavailable,
+               count(*) FILTER (WHERE intro_status='failed' AND intro_reason IS NOT NULL) failed,
+               count(*) FILTER (WHERE intro_status='failed' AND intro_reason IS NULL) legacy_unknown,
                count(*) FILTER (WHERE pet_allowed) pet,
                count(*) FILTER (WHERE baby_ok) baby
         FROM places GROUP BY content_type ORDER BY content_type""").fetchall()
     for r in rows:
         name = CONTENT_TYPES.get(r["content_type"], ("?",))[0]
         print(f"  {r['content_type']:>3} {name:<9} 전체 {r['total']:>4} · 완료 {r['done']:>4}"
-              f" · 남음 {r['pending']:>4} · 실패 {r['failed']:>3}"
+              f" · 남음 {r['pending']:>4} · 원천없음 {r['unavailable']:>4}"
+              f" · API오류 {r['failed']:>3} · 과거미분류 {r['legacy_unknown']:>4}"
               f" · 애완가능 {r['pet']:>3} · 유아시설 {r['baby']:>3}")
 
 
@@ -115,12 +134,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget", type=int, default=900)
     ap.add_argument("--type", type=int, default=0)
-    ap.add_argument("--retry-failed", action="store_true")
+    retry = ap.add_mutually_exclusive_group()
+    retry.add_argument("--retry-failed", action="store_true", help="원인이 기록된 실제 API 오류만 재시도")
+    retry.add_argument("--retry-legacy", action="store_true", help="과거 원인 미분류 실패를 제한된 예산으로 재확인")
     ap.add_argument("--sleep", type=float, default=0.12)
     ap.add_argument("--areas", default="",
                     help="쉼표로. 같은 우선순위 안에서 이 지역 순서대로 (목록에 없는 지역은 맨 뒤)")
     args = ap.parse_args()
-    status = "failed" if args.retry_failed else "pending"
+    status = "failed" if args.retry_failed or args.retry_legacy else "pending"
+    reason_is_null = False if args.retry_failed else True if args.retry_legacy else None
     areas = [int(a) for a in args.areas.split(",") if a.strip()]
 
     with connect() as conn:
@@ -129,7 +151,8 @@ def main():
         if n <= 0:
             print(f"오늘 한도 소진 ({used}/{TOUR_DAILY_LIMIT})")
             return
-        rows = conn.execute(PICK, (status, 0 if not args.type else 1, args.type or 0, areas, n)).fetchall()
+        rows = conn.execute(PICK, (status, 0 if not args.type else 1, args.type or 0,
+                                   reason_is_null, reason_is_null, areas, n)).fetchall()
         if not rows:
             print(f"'{status}' 상태 대상 없음")
             report(conn)
@@ -146,15 +169,13 @@ def main():
                     done += 1
                 else:
                     print(f"  빈 응답 {cid} {r['title']}")
-                    conn.execute("UPDATE places SET intro_status='failed',"
-                                 " intro_tries=intro_tries+1 WHERE content_id=%s", (cid,))
+                    record_empty(conn, cid)
             except QuotaExceeded as e:
                 print(f"\n한도 도달로 중단: {e}")
                 break
             except TourApiError as e:
                 print(f"  실패 {cid} {r['title']} → {e}")
-                conn.execute("UPDATE places SET intro_status='failed',"
-                             " intro_tries=intro_tries+1 WHERE content_id=%s", (cid,))
+                record_error(conn, cid, e)
             if i % 100 == 0 or i == len(rows):
                 print(f"  {i}/{len(rows)}")
             time.sleep(args.sleep)

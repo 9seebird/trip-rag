@@ -36,6 +36,7 @@
 
 ## 다음 작업 기준
 
-1. `detailIntro2`의 성공·빈 항목을 일시 오류와 구분해 기록하고, 원천의 `modifiedtime`이 바뀐 경우에만 재조회할지 결정한다. 레포츠 주차·운영시간을 추측해 채우지 않는다.
+1. `sql/008_intro_outcome.sql`과 `ingest/fetch_intro.py`에서 새 요청의 성공·빈 항목·API 오류를 분리했다. 성공한 빈 항목은 `unavailable/empty_items`로 남고, 실제 API 오류만 `--retry-failed` 대상이다. 기존 실패 1,271건의 원인은 소급 추측하지 않고 `--retry-legacy`의 제한 예산으로만 확인한다. 원천 `modifiedtime`이 바뀌면 다시 `pending`으로 돌아간다. 이 변경은 운영 배포 전이므로 위 스냅샷의 1,271건은 그대로다.
 2. 전국 질문의 검색 후보를 모아 사람이 지역·유형·방문 적합도를 확인한 뒤 `reviewed: true`인 정답을 만든다. 그 후에만 S@5·MRR과 응답시간으로 검색 방식이나 모델을 비교한다.
 3. 동일 집계를 다시 볼 때는 `python -m eval.quality_audit --days 30 --sample 12`를 사용한다. 읽기 전용 세션·10초 쿼리 제한·최대 20개 표본을 적용하며 TourAPI·LLM을 호출하지 않는다.
+4. `eval/national_smoke.py`는 공개 검색을 17지역에서 질문당 5건씩 조회해 지역 일치·빈 결과·완화된 조건과 후보 표를 남긴다. 적합성 칸은 사람 검수 전까지 빈 평가다. 적합성 정답이 생기기 전에는 GPT·로컬 LLM·현재 방식의 우열을 말할 수 없다.

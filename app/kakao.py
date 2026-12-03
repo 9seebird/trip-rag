@@ -125,6 +125,63 @@ def lodgings(conn, lat, lon, radius_km=10, size=6):
     return {"status": "ok", "items": items}
 
 
+def parking(conn, lat, lon, radius_m=1500, size=12, shown=3):
+    """기준 장소를 열었을 때만 카카오 주차장(PK6) 위치 후보를 조회한다.
+
+    카카오 카테고리 응답에는 요금·운영시간·실시간 빈자리가 없으므로 만들거나 추정하지 않는다.
+    """
+    if not KEY:
+        return {"status": "disabled", "items": []}
+    if used_today(conn, "kakao") >= DAILY_LIMIT:
+        return {"status": "limit", "items": []}
+    radius = min(max(int(radius_m), 100), 20000)
+    params = {"category_group_code": "PK6", "x": lon, "y": lat, "radius": radius,
+              "sort": "distance", "size": max(1, min(size, 15))}
+    t0 = time.time()
+    try:
+        response = httpx.get(CATEGORY_URL, params=params,
+                             headers={"Authorization": f"KakaoAK {KEY}"}, timeout=TIMEOUT)
+        ms = int((time.time() - t0) * 1000)
+        if response.status_code != 200:
+            log_call(conn, "kakao", "parking", False, response.status_code, ms,
+                     note=response.text[:200])
+            return {"status": "unavailable", "items": []}
+        body = response.json()
+        if not isinstance(body, dict) or not isinstance(body.get("documents"), list):
+            log_call(conn, "kakao", "parking", False, response.status_code, ms,
+                     note="invalid response")
+            return {"status": "unavailable", "items": []}
+        log_call(conn, "kakao", "parking", True, response.status_code, ms)
+    except (httpx.HTTPError, ValueError) as exc:
+        log_call(conn, "kakao", "parking", False, None,
+                 int((time.time() - t0) * 1000), note=str(exc)[:200])
+        return {"status": "unavailable", "items": []}
+    items = []
+    for doc in body["documents"]:
+        if not isinstance(doc, dict) or doc.get("category_group_code") != "PK6":
+            continue
+        try:
+            distance_m = int(doc["distance"])
+            parking_lat, parking_lon = float(doc["y"]), float(doc["x"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        name = str(doc.get("place_name") or "").strip()
+        parsed = urlparse(str(doc.get("place_url") or ""))
+        if (not name or not 0 <= distance_m <= radius
+                or not math.isfinite(parking_lat) or not math.isfinite(parking_lon)
+                or not 33 <= parking_lat <= 39 or not 124 <= parking_lon <= 132
+                or parsed.scheme not in ("http", "https")
+                or parsed.netloc != "place.map.kakao.com"):
+            continue
+        items.append({"name": name,
+                      "addr": doc.get("road_address_name") or doc.get("address_name") or "",
+                      "distance_m": distance_m,
+                      "lat": parking_lat, "lon": parking_lon,
+                      "kakao_url": parsed._replace(scheme="https").geturl()})
+    items.sort(key=lambda item: (item["distance_m"], item["name"]))
+    return {"status": "ok", "items": items[:max(1, min(shown, 3))]}
+
+
 def search_hotels(conn, query, size=10):
     """이름으로 카카오 숙박 장소를 찾는다. 여행 계획 선택용이며 DB에 저장하지 않는다."""
     query = " ".join((query or "").split())[:80]

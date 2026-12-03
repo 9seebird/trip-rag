@@ -415,6 +415,7 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .lodging-trip-link{display:inline-flex;margin-top:9px;padding:7px 10px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:800;text-decoration:none}
 .lodging-trip-link:hover{filter:brightness(.92)}
 .lodging-help{margin:10px 0 0;color:var(--ink-2);font-size:12px;line-height:1.5}
+.parking-panel{margin:10px 0}.parking-panel>button{border:1px solid var(--accent-line);border-radius:9px;background:var(--surface);color:var(--accent);padding:7px 11px;font-size:12px;font-weight:800;cursor:pointer}.parking-panel>button:hover{background:var(--accent-soft)}.parking-body{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:12px}.parking-body[hidden]{display:none}.parking-body p{margin:0 0 7px}.parking-body ol{padding-left:20px;margin:5px 0}.parking-body li{margin:0 0 8px}.parking-body li b,.parking-body li small{display:block}.parking-body li small,.parking-body .parking-caveat{color:var(--muted)}.parking-body a{color:var(--accent);font-weight:800}.mk.parking{width:31px;height:31px;line-height:27px;background:#2563a2;font-size:11px}
 @media(max-width:600px){.lodging-head{align-items:flex-start;flex-direction:column}.lodging-head button{width:100%}
   .lodging-anchor{display:block}.lodging-anchor-select{margin-top:7px;width:100%}.lodging-anchor-select summary{width:100%}
   .lodging-anchor-menu{width:100%;max-width:100%}.lodging-map.course{height:240px}}
@@ -721,7 +722,7 @@ const EXAMPLES = [
 ];
 const FIELD = {indoor:"실내/실외", pet:"반려동물 동반", baby:"아이 동반", access:"무장애", types:"장소 유형", area:"지역", side:"방향", city:"시군"};
 const state = {area: null, near: null, regions: [], items: [], last: null, course: null,
-               map: null, overlays: [], line: null, kakao: false, kakaoConfigured: false, kakaoFailed: false};
+               map: null, overlays: [], parkingOverlays: [], line: null, kakao: false, kakaoConfigured: false, kakaoFailed: false};
 
 document.addEventListener("click", e => {
   const link = e.target.closest("a[data-inquiry]");
@@ -792,6 +793,15 @@ async function boot(){
       state.items = [{...r, _full: true}];
       detail(id);
       loadLodgings(id);
+    } catch (e) { toast(e.message); }
+  } else if (Number(p.get("parking")) > 0){
+    const id = Number(p.get("parking"));
+    try {
+      const r = await api(`/api/place/${id}`);
+      state.items = [{...r, _full: true}];
+      detail(id);
+      const button = $("#dlg [data-parking]");
+      if(button)toggleParking(button);
     } catch (e) { toast(e.message); }
   }
 }
@@ -1297,6 +1307,7 @@ addEventListener("scroll", syncCourseMapVisibility, {passive:true});
 addEventListener("resize", () => { if (document.body.classList.contains("in-course")) placeMap(); syncCourseMapVisibility(); });
 function clearMap(){
   state.overlays.forEach(o => o.setMap(null)); state.overlays = [];
+  clearParkingPins();
   if (state.line){ state.line.setMap(null); state.line = null; }
 }
 
@@ -1359,6 +1370,9 @@ function mapCourse(all){
       strokeWeight: 4, strokeColor: "#ea580c", strokeOpacity: .85, strokeStyle: "shortdash"});
     state.line.setMap(state.map);
     fit(all);
+    const open = document.querySelector('#pane .parking-panel [data-parking][aria-expanded="true"]');
+    if (open && parkingState.has(Number(open.dataset.parking)))
+      showParkingPins(Number(open.dataset.parking), parkingState.get(Number(open.dataset.parking)));
   });
 }
 
@@ -1881,6 +1895,40 @@ function factBlock(title, info, fields){
 
 // 카카오 숙박 후보는 클릭할 때만 불러오며 이 탭의 메모리에만 둔다.
 const lodgingState = new Map();
+const parkingState = new Map();
+function parkingPanel(id){
+  return `<div class="parking-panel" data-parking-panel="${Number(id)}"><button type="button" data-parking="${Number(id)}" aria-expanded="false">주차 정보 ▾</button><div class="parking-body" hidden></div></div>`;
+}
+const cleanParkingText=value=>String(value||'').replace(/<br\s*\/?\s*>/gi,' · ').replace(/<[^>]*>/g,'').trim();
+function parkingBody(data){
+  const description=cleanParkingText(data.parking_text);
+  const fact=description?`<p><b>장소 안내</b> · ${esc(description)}</p>`:'';
+  const dist=m=>m<1000?`${m}m`:`${(m/1000).toFixed(1)}km`;
+  const list=data.status==='ok'&&data.items?.length?`<ol>${data.items.map(p=>`<li><b>${esc(p.name)} · 직선거리 약 ${dist(p.distance_m)}</b><small>${esc(p.addr)}</small><a href="${esc(p.kakao_url)}" target="_blank" rel="noopener noreferrer">카카오맵에서 확인 ↗</a></li>`).join('')}</ol>`:'';
+  const empty=list?'':`<p>${esc({ok:'근처에 표시할 주차장이 없어요.',disabled:'현재 주변 주차장 검색을 준비 중이에요.',limit:'오늘 주변 장소 조회량이 모두 사용됐어요.',no_location:'이 장소의 좌표가 없어요.',unavailable:'주변 주차장을 잠시 찾지 못했어요.'}[data.status]||'주차 정보를 확인하지 못했어요.')}</p>`;
+  return `${fact}${list}${empty}<p class="parking-caveat">주차장 위치는 카카오맵 후보예요. 요금·운영시간·실제 빈자리는 연결된 지도에서 확인해 주세요.</p>`;
+}
+function clearParkingPins(){state.parkingOverlays.forEach(pin=>pin.setMap(null));state.parkingOverlays=[];}
+function showParkingPins(id,data){
+  clearParkingPins();if(!state.kakao||!state.map||data.status!=='ok'||!state.course)return;
+  const stop=[state.course.start,...state.course.stops].find(p=>Number(p.content_id)===id);
+  if(!stop)return;
+  const bounds=new kakao.maps.LatLngBounds();bounds.extend(new kakao.maps.LatLng(stop.lat,stop.lon));
+  data.items.forEach((p,i)=>{const pos=new kakao.maps.LatLng(p.lat,p.lon),el=document.createElement('span');el.className='mk parking';el.textContent=`P${i+1}`;state.parkingOverlays.push(new kakao.maps.CustomOverlay({map:state.map,content:el,position:pos,xAnchor:.5,yAnchor:.5,zIndex:4}));bounds.extend(pos)});
+  if(data.items.length)state.map.setBounds(bounds,40,40,40,40);
+}
+async function toggleParking(button){
+  const panel=button.closest('.parking-panel'),body=panel.querySelector('.parking-body'),id=Number(button.dataset.parking),opening=body.hidden;
+  document.querySelectorAll('.parking-panel').forEach(p=>{p.querySelector('.parking-body').hidden=true;const b=p.querySelector('[data-parking]');b.setAttribute('aria-expanded','false');b.textContent='주차 정보 ▾'});
+  if(!opening){clearParkingPins();if(state.course&&state.map)fit([state.course.start,...state.course.stops]);return;}
+  clearParkingPins();if(state.course&&state.map)fit([state.course.start,...state.course.stops]);
+  body.hidden=false;button.setAttribute('aria-expanded','true');button.textContent='주차 정보 ▴';
+  if(parkingState.has(id)){const data=parkingState.get(id);body.innerHTML=parkingBody(data);showParkingPins(id,data);return;}
+  body.textContent='주변 주차장을 찾는 중…';
+  try{const response=await fetch(`/api/parking?id=${id}`);if(!response.ok)throw Error();const data=await response.json();parkingState.set(id,data);
+    if(!body.isConnected||body.hidden)return;body.innerHTML=parkingBody(data);showParkingPins(id,data);
+  }catch{if(body.isConnected&&!body.hidden)body.textContent='주차 정보를 가져오지 못했어요. 다시 눌러 주세요.';}
+}
 function courseLodgingStops(){
   return state.course ? [state.course.start, ...state.course.stops].filter(s =>
     s.lat != null && s.lon != null && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)) && Number(s.content_id) > 0) : [];
@@ -2054,7 +2102,7 @@ function detail(id){
       <div class="review-search"><b>방문 후기 찾아보기</b><p>장소명과 주소로 외부 사이트를 검색합니다. 같은 이름의 다른 장소인지 확인해 주세요.</p>
         <div class="review-links"><a href="${esc(reviewLinks(r).naver)}" target="_blank" rel="noopener noreferrer" data-external-review>네이버 후기 검색 ↗</a>
         <a href="${esc(reviewLinks(r).google)}" target="_blank" rel="noopener noreferrer" data-external-review>Google 지도에서 찾기 ↗</a></div></div>
-      ${r.lat != null && r.lon != null ? lodgingPanel(r.content_id, "이 장소") : ""}
+      ${r.lat != null && r.lon != null ? parkingPanel(r.content_id) + lodgingPanel(r.content_id, "이 장소") : ""}
       <a class="report-place" href="/contact" data-inquiry data-inquiry-source="/place/${r.content_id}">이 장소 정보가 다르면 알려 주세요</a>
       <div class="actions">
         <button class="btn" type="button" data-save="${r.content_id}">${isSaved(r.content_id) ? "♥ 저장됨" : "♡ 저장"}</button>
@@ -2233,6 +2281,7 @@ function renderCourse(){
               ${i ? `<a target="_blank" rel="noopener" href="https://map.kakao.com/link/to/${encodeURIComponent(s.title)},${s.lat},${s.lon}">길찾기</a>` : ""}
               ${others.length ? `<button class="swap" type="button" data-swap="${esc(s.slot_key)}" aria-expanded="false" aria-label="다른 ${esc(s.slot_name)}로 바꾸기">다른 곳 ▾</button>` : ""}
             </div>
+            ${parkingPanel(s.content_id)}
             ${others.length ? `<div class="alts" id="alts-${esc(s.slot_key)}">${others.map(c => `
               <button class="alt" type="button" data-pick="${esc(s.slot_key)}:${c.content_id}">
                 <div class="thumb">${photo(c)}</div>
@@ -2347,6 +2396,8 @@ document.addEventListener("click", e => {
   }
   const lodging = e.target.closest("[data-lodgings]");
   if (lodging){ loadLodgings(lodging.dataset.lodgings); return; }
+  const parking = e.target.closest("[data-parking]");
+  if (parking){ toggleParking(parking); return; }
   const c = e.target.closest("[data-course]");
   if (c){ openCourse(c.dataset.course); return; }
   const d = e.target.closest("[data-detail]");

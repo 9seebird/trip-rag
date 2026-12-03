@@ -110,8 +110,14 @@ def main():
                             intro_status = CASE WHEN event_start IS DISTINCT FROM %s::date
                                                  OR event_end IS DISTINCT FROM %s::date
                                                 THEN 'pending' ELSE intro_status END,
+                            intro_reason = CASE WHEN event_start IS DISTINCT FROM %s::date
+                                                 OR event_end IS DISTINCT FROM %s::date
+                                                THEN NULL ELSE intro_reason END,
+                            intro_checked_at = CASE WHEN event_start IS DISTINCT FROM %s::date
+                                                     OR event_end IS DISTINCT FROM %s::date
+                                                    THEN NULL ELSE intro_checked_at END,
                             event_start = %s, event_end = %s WHERE content_id = %s""",
-                                    (start, end, start, end, r["content_id"]))
+                                    (start, end, start, end, start, end, start, end, r["content_id"]))
                         saved += 1
                         by[r["area_code"]] = by.get(r["area_code"], 0) + 1
                     except Exception as e:

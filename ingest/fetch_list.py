@@ -40,6 +40,10 @@ ON CONFLICT (content_id) DO UPDATE SET
                        THEN 'pending' ELSE places.detail_status END,
   intro_status = CASE WHEN places.list_modified IS DISTINCT FROM EXCLUDED.list_modified
                      THEN 'pending' ELSE places.intro_status END,
+  intro_reason = CASE WHEN places.list_modified IS DISTINCT FROM EXCLUDED.list_modified
+                     THEN NULL ELSE places.intro_reason END,
+  intro_checked_at = CASE WHEN places.list_modified IS DISTINCT FROM EXCLUDED.list_modified
+                          THEN NULL ELSE places.intro_checked_at END,
   list_modified = EXCLUDED.list_modified
 """
 

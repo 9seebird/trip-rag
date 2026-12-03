@@ -9,7 +9,7 @@ import math
 import re
 from datetime import date, timedelta
 
-from .course import CAFE_CAT3, CAFE_RE, haversine, is_cafe
+from .course import CAFE_CAT3, CAFE_RE, RESTRICTED_MEAL_RE, haversine, is_cafe
 from .hours import parse as parse_hours
 
 TYPES = [12, 14, 15, 28, 39]
@@ -29,7 +29,7 @@ STAY = {
     "balanced": {"sight": 140, "meal": 90, "cafe": 60},
     "full": {"sight": 110, "meal": 75, "cafe": 50},
 }
-RESTRICTED_MEAL = re.compile(r"구내식당|사내식당|직원식당|학생식당|급식소")
+RESTRICTED_MEAL = re.compile(RESTRICTED_MEAL_RE)
 
 
 def minutes(value: str) -> int:
@@ -73,6 +73,7 @@ def load_candidates(conn, hotel: dict, radius_km: float = 30) -> list[dict]:
           FROM places
           WHERE content_type = ANY(%(types)s) AND lat BETWEEN %(lat_min)s AND %(lat_max)s
             AND lon BETWEEN %(lon_min)s AND %(lon_max)s
+            AND NOT (content_type = 39 AND title ~* %(restricted_meal)s)
         ), ranked AS (
           SELECT *, row_number() OVER (
             PARTITION BY content_type,
@@ -85,7 +86,8 @@ def load_candidates(conn, hotel: dict, radius_km: float = 30) -> list[dict]:
     """, {"lat": lat, "lon": lon, "types": TYPES, "lat_min": lat - lat_delta,
            "lat_max": lat + lat_delta, "lon_min": lon - lon_delta,
            "lon_max": lon + lon_delta, "radius": radius_km,
-           "cafe_cat": CAFE_CAT3, "cafe_re": CAFE_RE}).fetchall()
+           "cafe_cat": CAFE_CAT3, "cafe_re": CAFE_RE,
+           "restricted_meal": RESTRICTED_MEAL_RE}).fetchall()
     return [dict(row) for row in rows]
 
 

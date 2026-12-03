@@ -39,7 +39,8 @@ def _migrate():
         if applied:
             print(f"[migrate] 적용: {', '.join(applied)}")
     except Exception as e:
-        print(f"[migrate] 실패(무시하고 기동): {e}")
+        print(f"[migrate] 실패: {e}")
+        raise
 
 
 @app.get("/api/health")
@@ -317,6 +318,22 @@ def lodgings(response: Response, id: int = Query(..., ge=1, description="숙소�
             return {"status": "no_location", "items": []}
         return kakao.lodgings(conn, row["lat"], row["lon"]) | {
             "center": {"lat": float(row["lat"]), "lon": float(row["lon"])}
+        }
+
+
+@app.get("/api/parking", dependencies=limited)
+def parking(response: Response, id: int = Query(..., ge=1, description="주차장을 찾을 기준 장소 content_id")):
+    """선택한 장소의 주차 설명과 근처 주차장 위치를 요청할 때만 반환한다."""
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        row = conn.execute("SELECT lat, lon, parking FROM places WHERE content_id = %s", (id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "기준 장소를 찾을 수 없습니다.")
+        if row["lat"] is None or row["lon"] is None:
+            return {"status": "no_location", "items": [], "parking_text": row["parking"]}
+        return kakao.parking(conn, row["lat"], row["lon"]) | {
+            "center": {"lat": float(row["lat"]), "lon": float(row["lon"])},
+            "parking_text": row["parking"],
         }
 
 

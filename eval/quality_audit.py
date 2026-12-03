@@ -27,14 +27,16 @@ SELECT content_type, count(*) AS total,
        count(restdate) AS restdate, count(parking) AS parking,
        count(*) FILTER (WHERE lat IS NULL OR lon IS NULL) AS missing_coords,
        count(*) FILTER (WHERE detail_status='failed') AS detail_failed,
-       count(*) FILTER (WHERE intro_status='failed') AS intro_failed,
-       count(*) FILTER (WHERE intro_status='done') AS intro_done,
-       count(*) FILTER (WHERE intro_status='failed' AND intro_tries > 1) AS intro_retried
+       count(*) FILTER (WHERE intro_status='unavailable') AS intro_unavailable,
+       count(*) FILTER (WHERE intro_status='failed' AND intro_reason IS NOT NULL) AS intro_failed,
+       count(*) FILTER (WHERE intro_status='failed' AND intro_reason IS NULL) AS intro_legacy,
+       count(*) FILTER (WHERE intro_status='done') AS intro_done
 FROM places GROUP BY content_type ORDER BY content_type
 """
 AREA_SQL = """
 SELECT area_code, count(*) AS total, count(overview) AS overview,
        count(parking) AS parking,
+       count(*) FILTER (WHERE intro_status='unavailable') AS intro_unavailable,
        count(*) FILTER (WHERE intro_status='failed') AS intro_failed
 FROM places GROUP BY area_code ORDER BY area_code
 """
@@ -59,11 +61,11 @@ GROUP BY 1 ORDER BY calls DESC LIMIT 10
 """
 SAMPLE_SQL = """
 WITH ranked AS (
-  SELECT content_id, content_type, area_code, title, intro_tries,
+  SELECT content_id, content_type, area_code, title, intro_status, intro_reason, intro_tries,
          row_number() OVER (PARTITION BY content_type ORDER BY content_id) AS rn
-  FROM places WHERE intro_status='failed'
+  FROM places WHERE intro_status IN ('failed', 'unavailable')
 )
-SELECT content_id, content_type, area_code, title, intro_tries
+SELECT content_id, content_type, area_code, title, intro_status, intro_reason, intro_tries
 FROM ranked WHERE rn <= 3 ORDER BY rn, content_type, content_id LIMIT %s
 """
 
@@ -71,8 +73,8 @@ FROM ranked WHERE rn <= 3 ORDER BY rn, content_type, content_id LIMIT %s
 def collect(conn, days: int, sample: int) -> dict:
     if not 1 <= days <= 90 or not 0 <= sample <= 20:
         raise ValueError("days는 1~90, sample은 0~20이어야 합니다")
-    conn.execute("SET statement_timeout = '10s'")
-    conn.execute("SET default_transaction_read_only = on")
+    conn.execute("SET TRANSACTION READ ONLY")
+    conn.execute("SET LOCAL statement_timeout = '10s'")
     return {
         "types": conn.execute(TYPE_SQL).fetchall(),
         "areas": conn.execute(AREA_SQL).fetchall(),
@@ -91,24 +93,28 @@ def render(data: dict, *, days: int, reviewed: int, labels: int) -> str:
     kinds = data["types"]
     total = sum(r["total"] for r in kinds)
     failed = sum(r["intro_failed"] for r in kinds)
+    unavailable = sum(r["intro_unavailable"] for r in kinds)
+    legacy = sum(r["intro_legacy"] for r in kinds)
     lines = [f"# 전국 관광정보 품질 점검 · {datetime.now(KST):%Y-%m-%d %H:%M} KST", "",
-             f"장소 {total:,}건 · 소개정보 실패 {failed:,}건 ({pct(failed, total)}) · "
+             f"장소 {total:,}건 · 원천 소개정보 없음 {unavailable:,}건 · "
+             f"API 오류 {failed:,}건 · 과거 미분류 {legacy:,}건 · "
              f"검색 정답 검수 {reviewed}/{labels}개", "",
              "## 유형별 수집", "",
-             "| 유형 | 장소 | 소개글 | 운영시간 | 휴무 | 주차 | 소개정보 실패 | 재시도된 실패 |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "| 유형 | 장소 | 소개글 | 운영시간 | 휴무 | 주차 | 원천 없음 | API 오류 | 과거 미분류 |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in kinds:
         lines.append(f"| {TYPE_NAME.get(r['content_type'], r['content_type'])} | {r['total']:,} | "
                      f"{r['overview']:,} | {r['hours']:,} | {r['restdate']:,} | "
-                     f"{r['parking']:,} | {r['intro_failed']:,} | {r['intro_retried']:,} |")
+                     f"{r['parking']:,} | {r['intro_unavailable']:,} | {r['intro_failed']:,} | "
+                     f"{r['intro_legacy']:,} |")
     lines += ["", "운영시간·휴무·주차의 빈칸은 원천 자료에 값이 없을 수도 있습니다. "
               "항목별 건수를 오류 건수로 해석하지 마세요.", "", "## 지역별 범위", "",
-              "| 지역 | 장소 | 소개글 비율 | 주차정보 비율 | 소개정보 실패 |",
-              "|---|---:|---:|---:|---:|"]
+              "| 지역 | 장소 | 소개글 비율 | 주차정보 비율 | 원천 없음 | API 오류·과거 미분류 |",
+              "|---|---:|---:|---:|---:|---:|"]
     for r in data["areas"]:
         lines.append(f"| {AREA_NAME.get(r['area_code'], r['area_code'])} | {r['total']:,} | "
                      f"{pct(r['overview'], r['total'])} | {pct(r['parking'], r['total'])} | "
-                     f"{r['intro_failed']:,} |")
+                     f"{r['intro_unavailable']:,} | {r['intro_failed']:,} |")
     lines += ["", "## 검색 색인", ""]
     if data["indexes"]:
         lines += ["| 모델 | 색인된 장소 | 청크 |", "|---|---:|---:|"]
@@ -126,15 +132,16 @@ def render(data: dict, *, days: int, reviewed: int, labels: int) -> str:
         lines += ["| 오류 코드 첫 단어 | 호출 |", "|---|---:|"]
         lines += [f"| {r['code']} | {r['calls']:,} |" for r in data["recent_errors"]]
     else:
-        lines.append("기록된 API 오류 없음. 성공 응답에 항목이 비어 있어도 현재 수집기는 실패로 표시합니다."
-                     " 호출이 0건이면 이 기간의 실패 원인을 추정할 수 없습니다.")
+        lines.append("기록된 API 오류 없음. 호출이 0건이면 이 기간의 실패 원인을 추정할 수 없습니다.")
     if data["samples"]:
-        lines += ["", "## 실패 표본 (유형당 최대 3건)", "",
-                  "| ID | 유형 | 지역 | 시도 | 장소 |", "|---:|---|---|---:|---|"]
+        lines += ["", "## 소개정보 미확보 표본 (유형당 최대 3건)", "",
+                  "| ID | 유형 | 지역 | 상태 | 근거 | 시도 | 장소 |", "|---:|---|---|---|---|---:|---|"]
         for r in data["samples"]:
             title = str(r["title"]).replace("|", "\\|").replace("\n", " ")[:50]
+            reason = str(r['intro_reason'] or '과거 미분류').replace('|', '\\|').replace('\n', ' ')[:80]
             lines.append(f"| {r['content_id']} | {TYPE_NAME.get(r['content_type'], r['content_type'])} | "
-                         f"{AREA_NAME.get(r['area_code'], r['area_code'])} | {r['intro_tries']} | {title} |")
+                         f"{AREA_NAME.get(r['area_code'], r['area_code'])} | {r['intro_status']} | "
+                         f"{reason} | {r['intro_tries']} | {title} |")
     lines += ["", "이 보고서는 정보의 충실도와 실패 분포입니다. 검색 적합도는 "
               "사람이 검수한 전국 질문·정답으로 별도 측정해야 합니다."]
     return "\n".join(lines) + "\n"

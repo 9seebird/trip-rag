@@ -40,7 +40,9 @@ CREATE TABLE IF NOT EXISTS places (
   detail_status  TEXT NOT NULL DEFAULT 'pending',  -- pending | done | failed | skipped
   detail_tries   INT  NOT NULL DEFAULT 0,
   detail_error   TEXT,
-  intro_status   TEXT NOT NULL DEFAULT 'pending',  -- 소개정보는 2차. pending | done | failed | skipped
+  intro_status   TEXT NOT NULL DEFAULT 'pending',  -- 소개정보는 2차. pending | done | unavailable | failed
+  intro_reason   TEXT,                        -- empty_items | api_error:code | NULL(과거 미분류·정상)
+  intro_checked_at TIMESTAMPTZ,              -- 마지막 소개정보 확인 시각
   intro_tries    INT  NOT NULL DEFAULT 0,
 
   list_modified  TEXT,                        -- API 의 modifiedtime. 갱신 감지용
