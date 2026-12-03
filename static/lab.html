@@ -92,6 +92,7 @@
     .badge.in{background:#213f55;color:#a6d4ff}.badge.out{background:#2d4227;color:#c4e78a}
     .badge.warn,.warn-box{background:#4b3027;color:#ffb077}}
 </style>
+<link rel="stylesheet" href="/back-to-top.css">
 </head>
 <body>
 <div class="wrap">
@@ -326,5 +327,6 @@ $("#go").onclick = run;
 $("#filters").onchange = () => { if($("#q").value.trim()) run(); };
 $("#q").addEventListener("keydown", e => { if(e.key === "Enter") run(); });
 </script>
+<script defer src="/back-to-top.js"></script>
 </body>
 </html>

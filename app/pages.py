@@ -282,7 +282,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
 <meta name="theme-color" content="#087f83"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23087f83'/%3E%3Cpath d='M8 21a8 8 0 0 1 16 0' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='12' r='2.4' fill='%23fdba74'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<style>{CSS}</style>{ld}</head><body>
+<style>{CSS}</style><link rel="stylesheet" href="/back-to-top.css">{ld}</head><body>
 <div class="wrap"><header class="top"><a class="brand" href="/"><i>{LOGO}</i>반나절 <small>말로 찾는 여행 코스</small></a>
 <nav aria-label="둘러보기">{navh}</nav><a class="feedback-nav" href="/contact?source={quote(path)}">✎ 의견 보내기</a></header></div>
 <main class="wrap">{with_mid_ad(body)}<div class="adfit" id="adSlot" aria-label="광고">{AD_INS}</div></main>
@@ -291,7 +291,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
 <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
 날씨는 기상청 단기·중기예보, 혼잡 예상은 한국관광공사 관광지 집중률 예측입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
 만든 사람 9seebird</footer></div>
-<script defer src="/adfit.js?v=20261203"></script></body></html>"""
+<script defer src="/back-to-top.js"></script><script defer src="/adfit.js?v=20261203"></script></body></html>"""
 
 
 def html_response(s, status=200):

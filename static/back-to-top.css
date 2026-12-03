@@ -1,0 +1,8 @@
+.trip-back-to-top[hidden]{display:none!important}
+.trip-back-to-top{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:40;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 15px;border:1px solid #087f83;border-radius:999px;background:#087f83;color:#fff;box-shadow:0 6px 22px #16303a40;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.trip-back-to-top span{font-size:19px;line-height:1}
+.trip-back-to-top:hover{background:#06656a}
+.trip-back-to-top:focus-visible{outline:3px solid #82dcd5;outline-offset:3px}
+body:has(dialog[open]) .trip-back-to-top{display:none!important}
+@media(max-width:600px){.trip-back-to-top{right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}}
+@media print{.trip-back-to-top{display:none!important}}

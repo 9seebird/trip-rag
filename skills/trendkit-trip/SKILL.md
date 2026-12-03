@@ -102,3 +102,9 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
 - `static/adfit.js`가 홈과 서버 렌더링 페이지의 기존 승인 5개 단위를 관리한다. 실제 칸 폭 320/728px으로 선택하고 320px 미만은 요청하지 않는다. 400px 이하 양옆 여백 확보, 광고 표기, 넓은 화면의 측면 공간을 유지한다. SDK는 trip.trendkit.app에서 한 번만 부르며 미리보기·자동 새로고침·창 크기 변경으로 추가 노출을 만들지 않는다. 모바일 문의 버튼은 남기고 카드 부가 문구만 접었다.
 - AdFit 보고서의 요청/렌더링/실제 노출과 하루 적립금/CPC를 구분한다. 계정 보고서의 표 병합 셀을 고려하고 단위별 합계가 매체 합계와 맞는지 확인한다. 단위 발급 자체가 수익을 높인다고 설명하지 않으며 계정별 비공개 수익을 Git에 넣지 않는다. AdSense 병행은 실제 승인·발급 코드·자동 광고 설정을 확인한 뒤 콘텐츠를 사이에 두고 구성한다.
 - `eval.test_seo_pages`, `eval.test_refresh_links`, `eval.test_lodgings`와 `node --test eval/test_adfit.mjs`를 실행한다. 실제 SQL은 선택적 `eval.test_seo_sql`과 로컬 전용 `TRIP_SEO_TEST_DATABASE_URL`로 임시 테이블에서 검증한다. 실제 운영 DB/AI/수집 API를 검사 fixture로 사용하지 않는다. 이번 변경은 API 이미지 재빌드만 필요하며 DB 마이그레이션·일일 수집·크론 변경이 없다. 배포 명령은 문서에서 현재 사용자 지시에 맞게 전달한다.
+
+## 긴 공개 화면의 맨 위로 가기 (2026-12-03)
+
+- 원본 저장소 `docs/scroll-navigation.md`를 읽는다. `static/back-to-top.js`·`.css`를 홈·`/trip`·`/lab`·`/contact`와 `app/pages.py` 서버 렌더링 페이지에 연결한다. 홈의 `처음으로`는 첫 검색 화면 복귀이며 새 버튼은 스크롤만 맨 위로 이동한다.
+- 문서가 뷰포트보다 600px 넘게 길고 300px 또는 화면 높이 절반 이상 내렸을 때만 하단 버튼을 보인다. 결과 높이 변화·대화상자·모션 줄이기·인쇄·390px 가로 넘침을 확인한다.
+- 홈 PWA 셸에 새 CSS/JS를 넣고 `static/sw.js` 버전을 `banajeol-v6`으로 갱신한다. 검색·코스·API 데이터를 캐싱하지 않는다. 광고·GA·추천 로직은 변경하지 않는다. 로컬 UI와 `eval.test_seo_pages`·`eval/test_adfit.mjs`를 검증하고 운영 배포는 현재 사용자 지시를 따른다.
