@@ -220,7 +220,7 @@ def evidence_valid(verdict: str, source_kind: str | None, evidence_url: str | No
             return False
     if verdict == "unknown":
         return True
-    if not source_kind:
+    if source_kind not in ("official_site", "phone", "on_site"):
         return False
     if source_kind == "official_site":
         parsed = urlparse(evidence_url or "")

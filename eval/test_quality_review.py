@@ -87,6 +87,7 @@ class QualityReviewTests(unittest.TestCase):
 
     def test_evidence_url_must_be_web_address_and_official_check_needs_it(self):
         self.assertFalse(quality.evidence_valid("confirmed", "official_site", None, ""))
+        self.assertFalse(quality.evidence_valid("confirmed", "other", None, "충분히 긴 근거"))
         self.assertFalse(quality.evidence_valid("mismatch", "other", "javascript:alert(1)", "충분히 긴 근거"))
         self.assertTrue(quality.evidence_valid("confirmed", "official_site", "https://example.org/hours", ""))
         self.assertTrue(quality.evidence_valid("unknown", None, None, ""))
