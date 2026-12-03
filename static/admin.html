@@ -18,8 +18,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:0 0 10px}
 .muted{color:var(--muted)}
-select,button,input{font:inherit;color:inherit}
-select,input{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
+select,button,input,textarea{font:inherit;color:inherit}
+select,input,textarea{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
 button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -39,6 +39,13 @@ td.n{text-align:right}
 .pill.x{background:var(--bad-soft);color:var(--bad)}
 .login{max-width:360px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
 .login input{width:100%;margin:10px 0}
+.inquiries{display:grid;gap:12px}.inquiry{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-wrap:anywhere}
+.inquiry-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inquiry-head time{margin-left:auto;color:var(--muted);font-size:12px}
+.inquiry-body{white-space:pre-wrap;margin:12px 0;line-height:1.6}.inquiry-meta{font-size:12.5px;color:var(--muted);margin:6px 0}
+.inquiry-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.inquiry-actions textarea{flex:1 1 280px;min-height:52px;resize:vertical}
+.inquiry-actions .delete{color:var(--bad)}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.toolbar label{font-weight:600}.view-msg{min-height:20px;margin:12px 0;color:var(--bad)}
+@media(max-width:600px){.inquiry-head time{margin-left:0;width:100%}.inquiry-actions textarea{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -49,6 +56,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const num = n => (n ?? 0).toLocaleString();
 let token = "";
 try { token = sessionStorage.getItem("admtok") || ""; } catch {}
+let inquiryView = {status: "all", items: [], next: null, open: 0};
+const categoryName = {question:"문의", bug:"오류", improvement:"개선 제안", other:"기타"};
+const statusName = {new:"새 접수", reviewing:"확인 중", done:"처리 완료"};
 
 function login(msg){
   $("#app").innerHTML = `<form class="login" id="lf"><h1>반나절 관리</h1>
@@ -92,7 +102,7 @@ function render(d){
   $("#app").innerHTML = `
   <header><h1>반나절 관리 <span class="muted" style="font-size:13px;font-weight:400">최근 ${d.days}일</span></h1>
     <div><select id="days">${[1, 7, 30].map(n => `<option value="${n}" ${n === d.days ? "selected" : ""}>${n}일</option>`).join("")}</select>
-    <button id="rf">새로고침</button> <button id="lo">나가기</button></div></header>
+    <button id="msgTab">문의·의견${d.inquiries_new ? ` (${num(d.inquiries_new)})` : ""}</button> <button id="rf">새로고침</button> <button id="lo">나가기</button></div></header>
 
   <div class="kpis">
     <div class="kpi"><b>${num(nF)}</b><span>검색</span></div>
@@ -108,6 +118,7 @@ function render(d){
     <div class="kpi"><b>${num(d.extras.no_image)}</b><span>사진 없는 곳</span></div>
     <div class="kpi"><b>${num(fb.summary.up)} / <span class="${fb.summary.down ? "bad" : ""}">${num(fb.summary.down)}</span></b><span>좋아요 / 별로</span></div>
     <div class="kpi"><b>${num(cr.linked)}</b><span>혼잡도 예측 이어진 곳 (시군구 ${num(cr.sgg)})</span></div>
+    <div class="kpi"><b class="${d.inquiries_new ? "bad" : ""}">${num(d.inquiries_new)}</b><span>새 문의·의견</span></div>
   </div>
 
   <div class="grid">
@@ -155,8 +166,75 @@ function render(d){
     </table></div>
   </div>`;
   $("#days").onchange = e => load(+e.target.value);
+  $("#msgTab").onclick = () => loadInquiries();
   $("#rf").onclick = () => load(d.days);
   $("#lo").onclick = () => { token = ""; try { sessionStorage.removeItem("admtok"); } catch {} login(); };
+}
+
+async function loadInquiries(status = inquiryView.status, append = false){
+  if (!token) return login();
+  if (!append) $("#app").innerHTML = `<p class="muted" style="margin:12vh 0;text-align:center">문의·의견을 불러오는 중…</p>`;
+  const params = new URLSearchParams({status});
+  if (append && inquiryView.next) params.set("before", inquiryView.next);
+  try {
+    const r = await fetch(`/api/admin/inquiries?${params}`, {headers:{"X-Admin-Token":token}, signal:AbortSignal.timeout(25000)});
+    if (r.status === 401){ token = ""; try { sessionStorage.removeItem("admtok"); } catch {} return login("토큰이 맞지 않아요."); }
+    if (!r.ok) throw new Error(`불러오지 못했어요 (${r.status}).`);
+    const d = await r.json();
+    inquiryView = {status, items:append ? [...inquiryView.items, ...d.items] : d.items,
+      next:d.next_cursor, open:d.open_count};
+    renderInquiries();
+  } catch(e){
+    if (append){ $("#viewMsg").textContent = e.message; }
+    else login(e.name === "TimeoutError" ? "25초 안에 서버가 답하지 않았어요." : e.message);
+  }
+}
+
+function renderInquiries(){
+  const v = inquiryView;
+  $("#app").innerHTML = `<header><h1>문의·의견 <span class="muted" style="font-size:13px;font-weight:400">미완료 ${num(v.open)}건</span></h1>
+    <div><button id="statsTab">통계</button> <button id="msgRefresh">새로고침</button> <button id="msgLogout">나가기</button></div></header>
+    <div class="toolbar"><label for="statusFilter">상태</label><select id="statusFilter">
+      ${Object.entries({all:"전체", ...statusName}).map(([key,name]) => `<option value="${key}" ${v.status === key ? "selected" : ""}>${name}</option>`).join("")}
+    </select><span class="muted">최신순 · 한 번에 30건</span></div>
+    <div class="inquiries">${v.items.map(x => `<article class="inquiry" data-id="${Number(x.id)}">
+      <div class="inquiry-head"><b>#${Number(x.id)}</b><span class="pill">${esc(categoryName[x.category] || x.category)}</span>
+        <span class="pill ${x.status === "done" ? "c" : x.status === "new" ? "x" : ""}">${esc(statusName[x.status] || x.status)}</span>
+        <time>${new Date(x.created_at).toLocaleString("ko-KR")}</time></div>
+      <p class="inquiry-body">${esc(x.body)}</p>
+      <div class="inquiry-meta">출처: ${esc(x.source_path)}${x.search_query ? ` · 검색어: ${esc(x.search_query)}` : ""}</div>
+      ${x.email ? `<div class="inquiry-meta">답변 이메일: <b>${esc(x.email)}</b></div>` : `<div class="inquiry-meta">답변 이메일 없음</div>`}
+      <div class="inquiry-actions"><label for="status-${Number(x.id)}">처리 상태</label><select id="status-${Number(x.id)}" data-status>
+        ${Object.entries(statusName).map(([key,name]) => `<option value="${key}" ${x.status === key ? "selected" : ""}>${name}</option>`).join("")}
+      </select><textarea data-note maxlength="1000" aria-label="내부 메모" placeholder="확인 내용이나 개선 기록">${esc(x.admin_note)}</textarea>
+      <button data-save>저장</button><button class="delete" data-delete>삭제</button></div></article>`).join("") || `<p class="muted">해당 상태의 접수 내용이 없습니다.</p>`}</div>
+    ${v.next ? `<p><button id="moreMsg">이전 30건 더 보기</button></p>` : ""}<p id="viewMsg" class="view-msg" role="status"></p>`;
+  $("#statsTab").onclick = () => load();
+  $("#msgRefresh").onclick = () => loadInquiries(v.status);
+  $("#msgLogout").onclick = () => { token = ""; try { sessionStorage.removeItem("admtok"); } catch {} login(); };
+  $("#statusFilter").onchange = e => loadInquiries(e.target.value);
+  if (v.next) $("#moreMsg").onclick = () => loadInquiries(v.status, true);
+  $("#app").querySelectorAll("[data-save]").forEach(button => button.onclick = async () => {
+    const card = button.closest(".inquiry");
+    button.disabled = true;
+    try {
+      const r = await fetch(`/api/admin/inquiries/${card.dataset.id}`, {method:"PATCH",
+        headers:{"X-Admin-Token":token,"Content-Type":"application/json"},
+        body:JSON.stringify({status:card.querySelector("[data-status]").value,admin_note:card.querySelector("[data-note]").value})});
+      if (!r.ok) throw new Error(`저장하지 못했어요 (${r.status}).`);
+      await loadInquiries(v.status);
+    } catch(e){ $("#viewMsg").textContent = e.message; button.disabled = false; }
+  });
+  $("#app").querySelectorAll("[data-delete]").forEach(button => button.onclick = async () => {
+    const id = button.closest(".inquiry").dataset.id;
+    if (!confirm(`#${id} 접수 내용을 삭제할까요? 삭제 후에는 복구할 수 없습니다.`)) return;
+    button.disabled = true;
+    try {
+      const r = await fetch(`/api/admin/inquiries/${id}`, {method:"DELETE",headers:{"X-Admin-Token":token}});
+      if (!r.ok) throw new Error(`삭제하지 못했어요 (${r.status}).`);
+      await loadInquiries(v.status);
+    } catch(e){ $("#viewMsg").textContent = e.message; button.disabled = false; }
+  });
 }
 load();
 </script>

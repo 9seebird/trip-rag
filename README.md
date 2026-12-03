@@ -111,6 +111,10 @@ bash scripts/install_cron.sh      # cron 등록
 사용자 피드백(좋아요/별로)은 `/admin` 에서 보고, `eval/from_feedback.py` 로 평가 정답 후보를 뽑는다.
 검색 품질을 고치는 고리가 '평가셋 → 숫자 → 바꿈' 에서 '실제 사용자 → 평가셋' 으로 이어진다.
 
+문의·개선 제안은 별도 `/contact` 화면에서 접수한다. 이메일은 답변을 원하는 경우에만 동의 후 입력한다.
+기존 `/admin` 의 **문의·의견** 화면에서 최근 30건씩 조회하고 상태·내부 메모를 관리한다.
+운영 방식과 보관·삭제 기준은 [`docs/inquiries.md`](docs/inquiries.md)에 정리했다.
+
 ## 검색 평가 — 하이브리드를 기본으로 둔 근거
 
 제주 질문 19개에 정답 장소를 직접 달아 두고(`eval/questions.yaml`, `eval/labels.yaml`) 방식별로 비교했다.

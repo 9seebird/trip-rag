@@ -25,3 +25,12 @@ description: 반나절 여행 trip-rag의 검색·코스 생성과 Gemini/OpenAI
   `portfolio` Analytics의 데이터 공유 인센티브 등급이 5건/83 → 8건/416토큰으로 증가해 API usage와 일치했다.
   검증 범위와 운영 활성화 값은 `docs/ai-fallback.md`에 있다. trip은 도구를 보내지 않아 tools 검증 플래그는 0이다.
   이 키/모델/형식의 증거이지 모든 도구의 무료 보장이 아니다. 새 키·프로젝트·모델로 바꾸면 재확인한다.
+
+## 문의·개선 제안 (2026-12-03)
+
+- `docs/inquiries.md`를 먼저 읽는다. 기존 `feedback`은 검색 결과 좋아요/별로 전용이고, 글로 받는 문의는 `sql/007_inquiries.sql`의 `inquiries` 테이블에 분리한다.
+- 이용자 진입점은 `static/index.html`과 `app/pages.py`, 폼은 `static/contact.html`, API는 `app/main.py`, 어드민 화면은 `static/admin.html`이다. `/contact`에서 익명 또는 선택 이메일로 접수하며 검색어는 이용자가 제외할 수 있다.
+- `POST /api/inquiries`는 이메일 동의·입력 검증 후 `app/limits.py`의 별도 IP당 1시간 3건 제한을 적용한다. 통계 첫 화면에 새 문의 건수를 표시하고 `/api/admin/inquiries`는 `ADMIN_TOKEN` 인증 후 30건 커서 조회, 상태·내부 메모 수정, 개별 삭제를 제공한다. 이메일 답변은 자동 전송하지 않는다.
+- 접수 내용·이메일은 운영 DB에서 180일 경과 후 삭제한다. API 시작·접수·관리 조회와 `scripts/daily_collect.sh`의 `ingest.prune_inquiries`가 정리한다. DB 백업은 로컬 14일·NAS 최대 60일 보관되므로 공개 안내에 백업 잔존 기간을 반영했다.
+- 배포 시 API 이미지 재빌드가 필요하고 시작 마이그레이션 `007_inquiries.sql` 적용 여부를 `docker logs --tail 50 triprag-prod-api`로 확인한다. 문의 정리만 검증할 때 전체 수집 스크립트를 돌리지 않는다. TourAPI 한도가 소비된다.
+- `static/sw.js`는 `/`만 오프라인 홈 캐시로 갱신한다. `/contact`·지역·장소 페이지를 홈 캐시에 쓰지 않는다.

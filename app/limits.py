@@ -11,6 +11,7 @@
 """
 import os
 import time
+from threading import Lock
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
@@ -22,6 +23,9 @@ DAILY = int(os.getenv("DAILY_REQUEST_LIMIT", "1500"))   # 하루 전체 (검색+
 
 _hits: dict[str, deque] = defaultdict(deque)
 _day = {"date": None, "count": 0}
+_inquiry_hits: dict[str, deque] = defaultdict(deque)
+_inquiry_lock = Lock()
+_inquiry_sweep_at = 0.0
 
 
 def client_ip(req: Request) -> str:
@@ -52,3 +56,23 @@ def check(req: Request):
 
 def usage():
     return {"today": _day["count"], "daily_limit": DAILY, "per_min": PER_MIN}
+
+
+def check_inquiry(req: Request):
+    """문의는 검색 비용 한도와 분리해 IP당 1시간에 3건만 받는다."""
+    global _inquiry_sweep_at
+    now = time.time()
+    with _inquiry_lock:
+        if now - _inquiry_sweep_at > 3600:
+            for ip, hits in list(_inquiry_hits.items()):
+                while hits and now - hits[0] > 3600:
+                    hits.popleft()
+                if not hits:
+                    del _inquiry_hits[ip]
+            _inquiry_sweep_at = now
+        q = _inquiry_hits[client_ip(req)]
+        while q and now - q[0] > 3600:
+            q.popleft()
+        if len(q) >= 3:
+            raise HTTPException(429, "의견은 한 시간에 3건까지 보낼 수 있어요. 잠시 후 다시 시도해 주세요.")
+        q.append(now)

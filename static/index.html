@@ -501,6 +501,7 @@ body.has-result .home{display:none}
     <div class="row">
       <button type="button" class="region-btn" id="regionBtn" aria-haspopup="dialog"></button>
       <button type="button" class="region-btn" id="nearBtn"></button>
+      <a class="region-btn" href="/contact" data-inquiry style="text-decoration:none">문의·개선 제안</a>
     </div>
     <div id="qrows"></div>
   </section>
@@ -529,7 +530,7 @@ body.has-result .home{display:none}
   <footer>
     <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
     코스의 이동 시간은 직선거리로 어림한 값이고, 장소 설명은 AI가 원문에서 골라 적은 것입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
-    만든 사람 9seebird · <a href="/lab">검색 방식 비교</a>
+    만든 사람 9seebird · <a href="/lab">검색 방식 비교</a> · <a href="/contact" data-inquiry>문의·개선 제안</a>
     <nav class="foot-nav" aria-label="둘러보기"><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a></nav>
   </footer>
 </div>
@@ -552,6 +553,13 @@ const EXAMPLES = [
 const FIELD = {indoor:"실내/실외", pet:"반려동물 동반", baby:"아이 동반", access:"무장애", types:"장소 유형", area:"지역", side:"방향", city:"시군"};
 const state = {area: null, near: null, regions: [], items: [], last: null, course: null,
                map: null, overlays: [], line: null, kakao: false};
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("a[data-inquiry]")) return;
+  try { sessionStorage.setItem("tripInquiryContext", JSON.stringify({
+    path: location.pathname, query: state.last?.query || ""
+  })); } catch {}
+});
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const https = u => u ? u.replace(/^http:\/\//, "https://") : "";
@@ -1580,7 +1588,8 @@ function renderResults(){
     const ws = d.unknown || [];
     $("#pane").innerHTML = `<div class="empty">${quoteWords(ws)}${josa(ws.at(-1), "이", "가")} 들어간 곳은 아직 반나절 데이터에 없어요.<br>
       한국관광공사 공공데이터에 없는 가게일 수 있어요. 조금 다르게 적어 보세요.<br><br>
-      <button type="button" class="btn" id="showWeak">그래도 비슷해 보이는 곳 보기</button></div>${outsideList(d)}`;
+      <button type="button" class="btn" id="showWeak">그래도 비슷해 보이는 곳 보기</button>
+      <a class="btn" href="/contact" data-inquiry>찾지 못한 곳 알려주기</a></div>${outsideList(d)}`;
     $("#showWeak").onclick = () => { state.showWeak = true; renderResults(); };
     bindOutside();
     mapResults([], d.outside);
@@ -1588,8 +1597,8 @@ function renderResults(){
   }
   if (!items.length){
     $("#pane").innerHTML = state.near
-      ? `<div class="empty">내 근처 ${state.near.r}km 안에서 딱 맞는 곳을 못 찾았어요.<br>‘내 근처’를 끄거나 조금 다르게 적어 보세요.</div>`
-      : `<div class="empty">딱 맞는 곳을 못 찾았어요.<br>지역을 ‘전체’로 바꾸거나 조금 다르게 적어 보세요.</div>`;
+      ? `<div class="empty">내 근처 ${state.near.r}km 안에서 딱 맞는 곳을 못 찾았어요.<br>‘내 근처’를 끄거나 조금 다르게 적어 보세요.<br><br><a class="btn" href="/contact" data-inquiry>찾지 못한 곳 알려주기</a></div>`
+      : `<div class="empty">딱 맞는 곳을 못 찾았어요.<br>지역을 ‘전체’로 바꾸거나 조금 다르게 적어 보세요.<br><br><a class="btn" href="/contact" data-inquiry>찾지 못한 곳 알려주기</a></div>`;
     return;
   }
   // 12곳이 모두 실내(또는 모두 야외)면 카드마다 붙이지 않는다
@@ -1614,7 +1623,8 @@ function renderResults(){
     </article>`).join("")}</div>${outsideFirst ? "" : outsideList(d)}
     <div class="fb" id="fbSearch">찾던 결과였나요?
       <button type="button" data-fbs="1" aria-pressed="${fbState(state.last?.query, null) === 1}">👍 네</button>
-      <button type="button" data-fbs="-1" aria-pressed="${fbState(state.last?.query, null) === -1}">👎 아니요</button></div>`;
+      <button type="button" data-fbs="-1" aria-pressed="${fbState(state.last?.query, null) === -1}">👎 아니요</button>
+      <a href="/contact" data-inquiry>자세히 알려주기</a></div>`;
   $("#pane").querySelectorAll("[data-card]").forEach(c => {
     c.onmouseenter = () => {
       document.querySelector(`[data-mk="${c.dataset.card}"]`)?.classList.add("on");

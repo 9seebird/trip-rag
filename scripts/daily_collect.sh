@@ -77,6 +77,7 @@ run() {
 }
 
 fail=0
+run python -m ingest.prune_inquiries         || fail=1
 run python -m ingest.daily --areas "$AREAS" || fail=1
 run python -m ingest.enrich                  || fail=1
 run python -m ingest.build_index             || fail=1

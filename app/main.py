@@ -1,10 +1,10 @@
 import hmac
 import os
 import time
-
 import re
+from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -33,6 +33,7 @@ def _migrate():
     try:
         with connect() as conn:
             applied = apply_migrations(conn, quiet=True)
+            conn.execute("DELETE FROM inquiries WHERE expires_at <= now()")
         if applied:
             print(f"[migrate] 적용: {', '.join(applied)}")
     except Exception as e:
@@ -161,6 +162,41 @@ def feedback(f: Feedback):
             raise HTTPException(404, "장소가 없습니다")
         conn.execute("INSERT INTO feedback (q, area, content_id, rank, vote) VALUES (%s, %s, %s, %s, %s)",
                      (q, f.area, f.content_id, f.rank, f.vote))
+    return {"ok": True}
+
+
+# ── 문의·개선 제안 ────────────────────────────────────────────────────────────
+class Inquiry(BaseModel):
+    category: Literal["question", "bug", "improvement", "other"]
+    body: str = Field(..., min_length=10, max_length=2000)
+    email: str | None = Field(None, max_length=254)
+    source_path: str = Field("/", max_length=200)
+    search_query: str | None = Field(None, max_length=100)
+    email_consent: bool = False
+    website: str = Field("", max_length=200)  # 사람에게는 보이지 않는 스팸 방지 칸
+
+
+@app.post("/api/inquiries")
+def create_inquiry(f: Inquiry, request: Request):
+    """로그인 없이 접수. 연락처는 답변을 원하는 사람만 동의 후 남긴다."""
+    if f.website:
+        return {"ok": True}  # 자동 입력 봇에게 저장 여부를 알려주지 않는다
+    body = f.body.strip()
+    email = (f.email or "").strip().lower() or None
+    path = f.source_path.strip()
+    query = " ".join((f.search_query or "").split()) or None
+    if len(body) < 10:
+        raise HTTPException(422, "내용을 10자 이상 적어 주세요.")
+    if email and (not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or not f.email_consent):
+        raise HTTPException(422, "이메일 형식과 개인정보 수집 동의를 확인해 주세요.")
+    if not re.fullmatch(r"/[A-Za-z0-9/_-]{0,199}", path) or "//" in path:
+        raise HTTPException(422, "출처 페이지가 올바르지 않습니다.")
+    limits.check_inquiry(request)
+    with connect() as conn:
+        conn.execute("DELETE FROM inquiries WHERE expires_at <= now()")
+        conn.execute("""INSERT INTO inquiries (category, body, email, email_consented_at, source_path, search_query)
+                        VALUES (%s, %s, %s, CASE WHEN %s THEN now() ELSE NULL END, %s, %s)""",
+                     (f.category, body, email, email is not None, path, query))
     return {"ok": True}
 
 
@@ -335,9 +371,10 @@ def _admin(token: str | None):
 
 
 @app.get("/api/admin/stats")
-def admin_stats(days: int = Query(7, ge=1, le=60), x_admin_token: str | None = Header(None)):
+def admin_stats(response: Response, days: int = Query(7, ge=1, le=60), x_admin_token: str | None = Header(None)):
     """검색 기록·캐시·모델 호출·수집 현황. 헤더 X-Admin-Token 이 .env 의 ADMIN_TOKEN 과 같아야 한다."""
     _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
     iv = f"{days} days"
     with connect() as conn:
         q = lambda sql, *a: [dict(r) for r in conn.execute(sql, a).fetchall()]
@@ -390,6 +427,7 @@ def admin_stats(days: int = Query(7, ge=1, le=60), x_admin_token: str | None = H
                       FROM feedback WHERE ts > now() - %s::interval
                       GROUP BY q HAVING count(*) FILTER (WHERE vote = -1) > 0
                       ORDER BY down DESC, up LIMIT 15""", iv)
+        inquiry_new = conn.execute("SELECT count(*) n FROM inquiries WHERE status = 'new'").fetchone()["n"]
         # count(DISTINCT …) 는 22만 행을 한글 정렬해서 34초가 걸렸다 → 묶어서(GROUP BY, 해시) 센다
         crowd = q("""SELECT (SELECT count(*) FROM (SELECT content_id FROM crowd_forecast
                                                    WHERE content_id IS NOT NULL GROUP BY content_id) a) linked,
@@ -402,7 +440,62 @@ def admin_stats(days: int = Query(7, ge=1, le=60), x_admin_token: str | None = H
     return {"days": days, "daily": daily, "top": top, "zero": zero, "recent": recent,
             "models_today": models, "tour_calls_today": tour, "areas": areas,
             "festivals": festivals, "extras": extras, "cache": cache_rows, "requests": limits.usage(),
-            "feedback": {"summary": fb_sum, "recent": fb_recent, "bad": fb_bad}, "crowd": crowd}
+            "feedback": {"summary": fb_sum, "recent": fb_recent, "bad": fb_bad}, "crowd": crowd,
+            "inquiries_new": inquiry_new}
+
+
+class InquiryUpdate(BaseModel):
+    status: Literal["new", "reviewing", "done"]
+    admin_note: str = Field("", max_length=1000)
+
+
+@app.get("/api/admin/inquiries")
+def admin_inquiries(response: Response, status: Literal["all", "new", "reviewing", "done"] = "all",
+                    before: int | None = Query(None, ge=1), x_admin_token: str | None = Header(None)):
+    """최근 30건씩 ID 커서로 읽는다. 전체 접수 내용을 한 번에 읽지 않는다."""
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        conn.execute("DELETE FROM inquiries WHERE expires_at <= now()")
+        open_count = conn.execute("SELECT count(*) n FROM inquiries WHERE status <> 'done'").fetchone()["n"]
+        clauses, params = [], []
+        if status != "all":
+            clauses.append("status = %s")
+            params.append(status)
+        if before is not None:
+            clauses.append("id < %s")
+            params.append(before)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = [dict(r) for r in conn.execute("""SELECT id, created_at, category, body, email, source_path,
+                            search_query, status, admin_note, updated_at FROM inquiries""" + where +
+                            " ORDER BY id DESC LIMIT 31", params).fetchall()]
+    return {"items": rows[:30], "next_cursor": rows[29]["id"] if len(rows) > 30 else None,
+            "open_count": open_count}
+
+
+@app.patch("/api/admin/inquiries/{inquiry_id}")
+def admin_update_inquiry(inquiry_id: int, data: InquiryUpdate, response: Response,
+                         x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        row = conn.execute("""UPDATE inquiries SET status = %s, admin_note = %s, updated_at = now()
+                              WHERE id = %s RETURNING id""",
+                           (data.status, data.admin_note.strip(), inquiry_id)).fetchone()
+    if not row:
+        raise HTTPException(404, "접수 기록이 없습니다")
+    return {"ok": True}
+
+
+@app.delete("/api/admin/inquiries/{inquiry_id}")
+def admin_delete_inquiry(inquiry_id: int, response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        row = conn.execute("DELETE FROM inquiries WHERE id = %s RETURNING id", (inquiry_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "접수 기록이 없습니다")
+    return {"ok": True}
 
 
 @app.get("/admin")
@@ -410,6 +503,11 @@ def admin_page():
     if not ADMIN_TOKEN:
         raise HTTPException(404)
     return FileResponse("static/admin.html")
+
+
+@app.get("/contact")
+def contact_page():
+    return FileResponse("static/contact.html")
 
 
 @app.get("/manifest.webmanifest")

@@ -256,7 +256,7 @@ def page(title, desc, path, body, *, jsonld=None, image=None, nav=None, noindex=
 <nav aria-label="둘러보기">{navh}</nav></header></div>
 <main class="wrap">{with_mid_ad(body)}<div class="adfit" id="adSlot" aria-label="광고">{AD_INS}</div></main>
 <div class="adrail" id="adRail" aria-label="광고"></div>
-<div class="wrap"><footer><nav><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a><a href="/">말로 찾기</a></nav>
+<div class="wrap"><footer><nav><a href="/area">지역별 이번 주말</a><a href="/festival">축제 달력</a><a href="/theme">테마 여행</a><a href="/">말로 찾기</a><a href="/contact?source={quote(path)}">문의·개선 제안</a></nav>
 <b>관광정보 출처</b> 한국관광공사 (TourAPI · 공공데이터포털). 장소 사진의 저작권은 한국관광공사와 원 저작자에게 있습니다.<br>
 날씨는 기상청 단기·중기예보, 혼잡 예상은 한국관광공사 관광지 집중률 예측입니다. 운영시간·휴무는 방문 전에 꼭 확인해 주세요.<br>
 만든 사람 9seebird</footer></div>
