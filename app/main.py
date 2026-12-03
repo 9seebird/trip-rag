@@ -483,11 +483,6 @@ def admin_stats(response: Response, days: int = Query(7, ge=1, le=60), x_admin_t
         zero = q("""SELECT q, count(*) n, max(ts) last FROM search_log
                     WHERE kind = 'find' AND ok AND results = 0 AND ts > now() - %s::interval
                     GROUP BY q ORDER BY n DESC, last DESC LIMIT 20""", iv)
-        recent = q("""SELECT l.ts, l.kind, coalesce(p.title, l.q) q, l.area, l.near, l.results, l.took_ms,
-                             l.cached, l.ok, l.note
-                      FROM search_log l
-                      LEFT JOIN places p ON l.kind = 'course' AND p.content_id::text = l.q
-                      ORDER BY l.ts DESC LIMIT 40""")
         models = q("""SELECT api, op, count(*) n, count(*) FILTER (WHERE NOT ok) failed,
                              round(avg(ms)) avg_ms
                       FROM api_calls
@@ -528,11 +523,44 @@ def admin_stats(response: Response, days: int = Query(7, ge=1, le=60), x_admin_t
                             (SELECT count(*) FROM places WHERE ldong_sgg IS NOT NULL) coded""")[0]
     for a in areas:
         a["name"] = AREA_NAME.get(a["area_code"], str(a["area_code"]))
-    return {"days": days, "daily": daily, "top": top, "zero": zero, "recent": recent,
+    return {"days": days, "daily": daily, "top": top, "zero": zero,
             "models_today": models, "tour_calls_today": tour, "areas": areas,
             "festivals": festivals, "extras": extras, "cache": cache_rows, "requests": limits.usage(),
             "feedback": {"summary": fb_sum, "recent": fb_recent, "bad": fb_bad}, "crowd": crowd,
             "inquiries_new": inquiry_new}
+
+
+@app.get("/api/admin/requests")
+def admin_requests(response: Response, from_date: date = Query(alias="from"),
+                   to_date: date = Query(alias="to"),
+                   kind: Literal["all", "find", "course", "trip"] = "all",
+                   before: int | None = Query(None, ge=1),
+                   x_admin_token: str | None = Header(None)):
+    """KST 날짜·종류로 요청 기록을 40건씩 조회한다. 방문자 식별정보는 저장하지 않는다."""
+    _admin(x_admin_token)
+    if from_date > to_date:
+        raise HTTPException(422, "시작일은 종료일보다 늦을 수 없습니다")
+    response.headers["Cache-Control"] = "no-store"
+    clauses = ["l.ts >= (%s::date::timestamp AT TIME ZONE 'Asia/Seoul')",
+               "l.ts < ((%s::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul')"]
+    params = [from_date, to_date]
+    if kind != "all":
+        clauses.append("l.kind = %s")
+        params.append(kind)
+    if before is not None:
+        clauses.append("l.id < %s")
+        params.append(before)
+    sql = f"""SELECT l.id, l.ts, l.kind, coalesce(p.title, l.q) q, l.area, l.near,
+                     l.results, l.took_ms, l.cached, l.ok, l.note
+              FROM search_log l
+              LEFT JOIN places p ON l.kind = 'course' AND p.content_id::text = l.q
+              WHERE {' AND '.join(clauses)}
+              ORDER BY l.id DESC LIMIT 41"""
+    with connect() as conn:
+        conn.execute("SET statement_timeout = '5s'")
+        rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    items = rows[:40]
+    return {"items": items, "next_cursor": items[-1]["id"] if len(rows) > 40 else None}
 
 
 class InquiryUpdate(BaseModel):

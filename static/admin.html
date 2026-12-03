@@ -45,6 +45,7 @@ td.n{text-align:right}
 .inquiry-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.inquiry-actions textarea{flex:1 1 280px;min-height:52px;resize:vertical}
 .inquiry-actions .delete{color:var(--bad)}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .toolbar label{font-weight:600}.view-msg{min-height:20px;margin:12px 0;color:var(--bad)}
+.request-toolbar{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}.request-toolbar label{display:grid;gap:2px;font-weight:600;font-size:12px}.request-toolbar input,.request-toolbar select{min-height:36px}
 .qa-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}.qa-tabs button[aria-pressed="true"],.qa-choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:800}
 .qa-list{display:grid;gap:12px}.qa-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}.qa-item h3{font-size:15px;margin:0 0 4px}.qa-item p{margin:5px 0}.qa-item small{color:var(--muted)}.qa-item a{color:var(--accent)}.qa-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.qa-note{display:block;width:100%;min-height:50px;resize:vertical}.qa-field{display:grid;gap:7px;margin:10px 0}.qa-field input,.qa-field select,.qa-field textarea{width:100%}.qa-issues{display:grid;gap:8px}.qa-issue{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.qa-issue p{margin:0}.qa-issue small{display:block;color:var(--muted)}.qa-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}.qa-value{padding:8px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}.qa-value b{display:block}.qa-value small{display:block;color:var(--muted)}
 .qa-current{max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2)}
@@ -64,6 +65,14 @@ let inquiryView = {status: "all", items: [], next: null, open: 0};
 let qualityView = {tab:"search", data:null, question:0, issues:[], place:null, field:"usetime"};
 const categoryName = {question:"문의", bug:"오류", improvement:"개선 제안", other:"기타"};
 const statusName = {new:"새 접수", reviewing:"확인 중", done:"처리 완료"};
+const kstDay = offset => {
+  const parts = new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"})
+    .formatToParts(new Date(Date.now() + offset * 86400000));
+  const value = Object.fromEntries(parts.map(p => [p.type,p.value]));
+  return `${value.year}-${value.month}-${value.day}`;
+};
+let requestView = {from:kstDay(-6),to:kstDay(0),kind:"all",items:[],next:null,loading:false,error:""};
+let requestLoadId = 0;
 
 function login(msg){
   $("#app").innerHTML = `<form class="login" id="lf"><h1>반나절 관리</h1>
@@ -164,18 +173,60 @@ function render(d){
         <td class="n ${r.vote < 0 ? "bad" : ""}">${r.vote > 0 ? "👍" : "👎"}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">없음</td></tr>`}
     </table></div>
 
-    <div class="card" style="grid-column:1/-1"><h2>최근 요청</h2><table><tr><th>시각</th><th>종류</th><th>질문/장소</th><th class="n">결과</th><th class="n">응답</th><th></th></tr>
-      ${d.recent.map(r => `<tr><td>${new Date(r.ts).toLocaleString("ko-KR", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"})}</td>
-        <td>${r.kind === "find" ? "검색" : "코스"}</td><td class="q">${esc(r.q)}${r.near ? ' <span class="pill">내 근처</span>' : ""}</td>
-        <td class="n">${r.results ?? "-"}</td><td class="n">${r.took_ms != null ? num(r.took_ms) + "ms" : "-"}</td>
-        <td>${r.cached ? '<span class="pill c">캐시</span>' : ""}${r.ok ? "" : `<span class="pill x" title="${esc(r.note)}">실패</span>`}${r.note && r.ok ? `<span class="pill">${esc(r.note)}</span>` : ""}</td></tr>`).join("")}
-    </table></div>
+    <div class="card" style="grid-column:1/-1"><h2>요청 기록</h2>
+      <div class="request-toolbar"><label for="reqFrom">시작일 (한국 시간)<input id="reqFrom" type="date" value="${requestView.from}"></label>
+        <label for="reqTo">종료일 (한국 시간)<input id="reqTo" type="date" value="${requestView.to}"></label>
+        <label for="reqKind">종류<select id="reqKind"><option value="all">전체</option><option value="find">검색</option><option value="course">코스</option><option value="trip">여러 날</option></select></label>
+        <button id="reqApply">조회</button></div>
+      <p class="muted" style="margin:6px 0 10px">요청 횟수만 기록합니다. IP·방문자 ID가 없어 본인 테스트와 다른 사람의 요청을 구분할 수 없습니다. 실제 유입은 <a href="https://analytics.google.com/analytics/web/" target="_blank" rel="noopener noreferrer">GA4</a>의 사용자·유입 경로와 함께 보세요.</p>
+      <table><thead><tr><th>시각</th><th>종류</th><th>질문/장소</th><th class="n">결과</th><th class="n">응답</th><th></th></tr></thead><tbody id="reqRows"></tbody></table>
+      <p id="reqMsg" class="view-msg" role="status"></p><button id="reqMore" hidden>이전 40건 더 보기</button></div>
   </div>`;
   $("#days").onchange = e => load(+e.target.value);
   $("#msgTab").onclick = () => loadInquiries();
   $("#qualityTab").onclick = () => loadQuality();
   $("#rf").onclick = () => load(d.days);
   $("#lo").onclick = () => { token = ""; try { sessionStorage.removeItem("admtok"); } catch {} login(); };
+  $("#reqKind").value = requestView.kind;
+  $("#reqApply").onclick = () => {
+    const from = $("#reqFrom").value, to = $("#reqTo").value;
+    if (!from || !to || from > to){ $("#reqMsg").textContent = "시작일과 종료일을 순서대로 선택해 주세요."; return; }
+    requestView = {...requestView,from,to,kind:$("#reqKind").value};
+    loadRequests();
+  };
+  $("#reqMore").onclick = () => loadRequests(true);
+  loadRequests();
+}
+
+function renderRequests(){
+  const v = requestView, rows = $("#reqRows");
+  if (!rows) return;
+  rows.innerHTML = v.items.map(r => `<tr><td>${new Date(r.ts).toLocaleString("ko-KR", {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Seoul"})}</td>
+    <td>${esc({find:"검색",course:"코스",trip:"여러 날"}[r.kind] || r.kind)}</td>
+    <td class="q">${esc(r.q)}${r.near ? ' <span class="pill">내 근처</span>' : ""}</td>
+    <td class="n">${r.results ?? "-"}</td><td class="n">${r.took_ms != null ? num(r.took_ms) + "ms" : "-"}</td>
+    <td>${r.cached ? '<span class="pill c">캐시</span>' : ""}${r.ok ? "" : `<span class="pill x" title="${esc(r.note)}">실패</span>`}${r.note && r.ok ? `<span class="pill">${esc(r.note)}</span>` : ""}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="muted">${v.loading ? "불러오는 중…" : "선택한 기간의 요청이 없습니다."}</td></tr>`;
+  $("#reqMsg").textContent = v.error || (v.loading && v.items.length ? "불러오는 중…" : "");
+  $("#reqMore").hidden = !v.next || v.loading;
+}
+
+async function loadRequests(append=false){
+  const v = requestView, callId = ++requestLoadId;
+  v.loading = true; v.error = "";
+  if (!append){v.items=[];v.next=null;}
+  renderRequests();
+  const params = new URLSearchParams({from:v.from,to:v.to,kind:v.kind});
+  if (append && v.next) params.set("before",v.next);
+  try {
+    const r = await fetch(`/api/admin/requests?${params}`,{headers:{"X-Admin-Token":token},signal:AbortSignal.timeout(15000)});
+    if (!r.ok) throw new Error(`요청 기록을 불러오지 못했어요 (${r.status}).`);
+    const data = await r.json();
+    if (callId !== requestLoadId) return;
+    v.items = append ? [...v.items,...data.items] : data.items;
+    v.next = data.next_cursor;
+  } catch(e){ if (callId === requestLoadId) v.error = e.name === "TimeoutError" ? "요청 기록 조회 시간이 초과됐어요." : e.message; }
+  finally {if (callId === requestLoadId){v.loading=false;renderRequests();}}
 }
 
 async function loadInquiries(status = inquiryView.status, append = false){
