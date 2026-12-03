@@ -1889,7 +1889,7 @@ function renderLodgingMaps(){
       const names = group.indices.map(i => result.items[i - 1].name);
       const button = pin(group.lat, group.lon, label, `${atCenter ? "base" : "hotel"} ${group.indices.length > 1 ? "cluster" : ""}`, () => {
         const rows = group.indices.map(i => el.closest(".lodging-panel")?.querySelector(`[data-lodging-index="${i}"]`)).filter(Boolean);
-        rows[0]?.scrollIntoView({behavior: "smooth", block: "nearest"});
+        rows[0]?.scrollIntoView({behavior: "auto", block: "nearest"});
         rows.forEach(row => row.classList.add("focus"));
         setTimeout(() => rows.forEach(row => row.classList.remove("focus")), 1600);
       });
