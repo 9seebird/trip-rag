@@ -259,6 +259,51 @@ def _stop(p, slot, reason, prev, kmh=CAR_KMH):
     }
 
 
+def alternate_courses(anchor, cands, chosen, kmh, limit=2):
+    """기본 코스와 장소가 다른 후보 조합. 추가 모델/API 호출 없이 가까운 조합만 고른다."""
+    slots = [s for s, ps in cands.items() if ps]
+    if not slots or len(slots) != len(chosen):
+        return []
+    primary = {s: p["content_id"] for s, p, _ in chosen}
+    primary_ids = frozenset(primary.values())
+    combos = []
+    for places in itertools.product(*(cands[s] for s in slots)):
+        ids = frozenset(p["content_id"] for p in places)
+        if len(ids) != len(places) or ids == primary_ids:
+            continue
+        changed = sum(p["content_id"] != primary[s] for s, p in zip(slots, places))
+        ordered = best_order(anchor, places)
+        km = route_km(anchor, ordered)
+        combos.append((km, -changed, tuple(sorted(ids)), ordered, ids))
+    combos.sort(key=lambda x: (x[0], x[1], x[2]))
+    # 가능한 한 기본안과 두 곳 이상 다르고 대안끼리도 서로 달라 보이는 조합을 고른다.
+    picked = []
+    for min_diff in (2, 1):
+        for km, _, _, ordered, ids in combos:
+            if ids in [x[1] for x in picked] or len(ids - primary_ids) < min_diff:
+                continue
+            if picked and len(ids - picked[0][1]) < min_diff:
+                continue
+            picked.append((ordered, ids))
+            if len(picked) >= limit:
+                break
+        if len(picked) >= limit:
+            break
+    result = []
+    slot_by_id = {p["content_id"]: s for s, ps in cands.items() for p in ps}
+    for ordered, _ in picked:
+        stops, prev = [], anchor
+        for p in ordered:
+            slot = slot_by_id[p["content_id"]]
+            stops.append(_stop(p, slot, "다른 후보 조합", prev, kmh))
+            prev = p
+        move = sum(s["leg_min"] for s in stops)
+        stay = 60 + sum(s["stay_min"] for s in stops)
+        result.append({"stops": stops, "totals": {"move_km": round(route_km(anchor, ordered), 1),
+                       "move_min": move, "stay_min": stay, "total_min": move + stay}})
+    return result
+
+
 def build(conn, content_id, radius=5.0, use_llm=True):
     t0 = time.time()
     anchor = _place(conn, content_id)
@@ -305,6 +350,7 @@ def build(conn, content_id, radius=5.0, use_llm=True):
         "area": AREA_NAME.get(anchor.get("area_code")),
         "start": _stop(anchor, slot_of(anchor), "출발지", anchor) | {"leg_km": 0, "leg_min": 0},
         "stops": stops,
+        "alternatives": alternate_courses(anchor, cands, chosen, kmh),
         "summary": summary,
         "source": source,                     # llm | rule
         "issues": issues,                     # 후보 밖 id·중복·빠진 칸 (근거 충실도)

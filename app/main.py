@@ -433,7 +433,7 @@ def course(
     radius: float = Query(5.0, ge=1, le=30, description="후보 반경 km. 후보가 없으면 칸마다 2배·4배로 넓힌다"),
     llm: bool = Query(True, description="false 면 모델 없이 규칙(가장 가까운 곳 + 최단 순서)"),
 ):
-    key = cache.make_key("course", id=id, radius=radius, llm=llm)
+    key = cache.make_key("course", id=id, radius=radius, llm=llm, version=2)
     t0 = time.time()
     with connect() as conn:
         hit = cache.get(conn, "course", key)
@@ -444,7 +444,9 @@ def course(
         out = build_course(conn, id, radius, llm)
         ok = "error" not in out
         if ok:                                      # 혼잡도 예측이 있는 곳은 붙여 둔다 (코스 날짜 값은 화면이 고른다)
-            attach_crowd(conn, [out["start"], *out["stops"], *[c for cs in out["candidates"].values() for c in cs]])
+            attach_crowd(conn, [out["start"], *out["stops"],
+                                *[s for alt in out["alternatives"] for s in alt["stops"]],
+                                *[c for cs in out["candidates"].values() for c in cs]])
         if ok and out.get("source") == "llm":          # 모델이 실패해 규칙으로 짠 코스는 다음에 다시 시도
             cache.put(conn, "course", key, out)
         cache.log(conn, "course", str(id), None, results=len(out.get("stops", [])),
