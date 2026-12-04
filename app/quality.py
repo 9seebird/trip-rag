@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 
 import yaml
 
+from . import verified
+
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "eval" / "national_questions.yaml"
 
@@ -164,6 +166,7 @@ def issue_rows(conn, per_rule: int = 8) -> list[dict]:
                          left(({expr})::text, 240) AS value, md5(({expr})::text) AS value_hash,
                          p.list_modified, p.fetched_at, p.intro_checked_at,
                          c.verdict AS last_verdict, c.checked_at AS last_checked_at,
+                         c.published_at,
                          c.value_hash AS last_value_hash
                   FROM places p LEFT JOIN quality_field_checks c
                     ON c.content_id = p.content_id AND c.field_name = %s
@@ -186,7 +189,8 @@ def place(conn, content_id: int) -> dict | None:
     if row is None:
         return None
     checks = [dict(r) for r in conn.execute("""SELECT field_name, value_hash, verdict, source_kind,
-                       evidence_url, note, checked_at FROM quality_field_checks
+                       evidence_url, note, checked_at, corrected_bool, corrected_text, published_at
+                       FROM quality_field_checks
                        WHERE content_id = %s""", (content_id,)).fetchall()]
     result = dict(row)
     result["checks"] = {r["field_name"]: dict(r, stale=r["value_hash"] != result[f"{r['field_name']}_hash"])
@@ -197,20 +201,70 @@ def place(conn, content_id: int) -> dict | None:
 def save_field_check(conn, content_id: int, field_name: str, verdict: str,
                      source_kind: str | None, evidence_url: str | None, note: str) -> bool:
     expr = FIELD_EXPR[field_name]
-    row = conn.execute(f"SELECT md5(({expr})::text) AS value_hash FROM places p WHERE p.content_id = %s",
-                       (content_id,)).fetchone()
-    if row is None:
-        return False
-    conn.execute("""INSERT INTO quality_field_checks
-                    (content_id, field_name, value_hash, verdict, source_kind, evidence_url, note)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (content_id, field_name) DO UPDATE SET
-                      value_hash = EXCLUDED.value_hash, verdict = EXCLUDED.verdict,
-                      source_kind = EXCLUDED.source_kind, evidence_url = EXCLUDED.evidence_url,
-                      note = EXCLUDED.note, checked_at = now()""",
-                 (content_id, field_name, row["value_hash"], verdict, source_kind,
-                  evidence_url, note.strip()))
+    with conn.transaction():
+        row = conn.execute(f"SELECT md5(({expr})::text) AS value_hash FROM places p WHERE p.content_id = %s",
+                           (content_id,)).fetchone()
+        if row is None:
+            return False
+        old = conn.execute("""SELECT published_at FROM quality_field_checks
+                              WHERE content_id = %s AND field_name = %s FOR UPDATE""",
+                           (content_id, field_name)).fetchone()
+        conn.execute("""INSERT INTO quality_field_checks
+                        (content_id, field_name, value_hash, verdict, source_kind, evidence_url, note)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (content_id, field_name) DO UPDATE SET
+                          value_hash = EXCLUDED.value_hash, verdict = EXCLUDED.verdict,
+                          source_kind = EXCLUDED.source_kind, evidence_url = EXCLUDED.evidence_url,
+                          note = EXCLUDED.note, checked_at = now(), corrected_bool = NULL,
+                          corrected_text = NULL, published_at = NULL""",
+                     (content_id, field_name, row["value_hash"], verdict, source_kind,
+                      evidence_url, note.strip()))
+        if old and old["published_at"]:
+            verified.bump(conn)
     return True
+
+
+def publish_correction(conn, content_id: int, field_name: str, value: bool | str) -> str:
+    """현재 원문과 검수 해시가 같고 공식 출처가 있는 불일치만 공개한다."""
+    if field_name not in verified.FIELDS:
+        return "unsupported"
+    if field_name == "indoor":
+        if type(value) is not bool:
+            return "invalid"
+    elif type(value) is not str or not value.strip() or len(value.strip()) > 250:
+        return "invalid"
+    with conn.transaction():
+        source = conn.execute(f"""SELECT p.{field_name} AS raw, md5(({FIELD_EXPR[field_name]})::text) AS value_hash
+                                  FROM places p WHERE p.content_id = %s FOR UPDATE""",
+                              (content_id,)).fetchone()
+        if source is None:
+            return "missing"
+        review = conn.execute("""SELECT value_hash, verdict, source_kind, evidence_url
+                                 FROM quality_field_checks WHERE content_id = %s AND field_name = %s FOR UPDATE""",
+                              (content_id, field_name)).fetchone()
+        if not review or review["value_hash"] != source["value_hash"]:
+            return "stale"
+        if review["verdict"] != "mismatch" or review["source_kind"] != "official_site" or not review["evidence_url"]:
+            return "evidence_required"
+        if value == source["raw"] or (isinstance(value, str) and value.strip() == (source["raw"] or "").strip()):
+            return "same"
+        conn.execute("""UPDATE quality_field_checks SET corrected_bool = %s, corrected_text = %s,
+                        published_at = now() WHERE content_id = %s AND field_name = %s""",
+                     (value if field_name == "indoor" else None,
+                      value.strip() if field_name != "indoor" else None, content_id, field_name))
+        verified.bump(conn)
+    return "ok"
+
+
+def retract_correction(conn, content_id: int, field_name: str) -> bool:
+    with conn.transaction():
+        row = conn.execute("""UPDATE quality_field_checks SET corrected_bool = NULL,
+                              corrected_text = NULL, published_at = NULL
+                              WHERE content_id = %s AND field_name = %s AND published_at IS NOT NULL
+                              RETURNING content_id""", (content_id, field_name)).fetchone()
+        if row:
+            verified.bump(conn)
+    return bool(row)
 
 
 def evidence_valid(verdict: str, source_kind: str | None, evidence_url: str | None, note: str) -> bool:

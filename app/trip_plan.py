@@ -65,12 +65,14 @@ def load_candidates(conn, hotel: dict, radius_km: float = 30) -> list[dict]:
     rows = conn.execute("""
         WITH nearby AS (
           SELECT content_id, content_type, title, addr, lat, lon, image_url, overview, cat3,
-                 indoor, baby_ok, pet_allowed, usetime, restdate, event_start, event_end,
+                 public_indoor AS indoor, baby_ok, pet_allowed,
+                 public_usetime AS usetime, public_restdate AS restdate,
+                 public_corrections, event_start, event_end,
                  6371 * 2 * asin(sqrt(
                    power(sin(radians(lat - %(lat)s) / 2), 2) +
                    cos(radians(%(lat)s)) * cos(radians(lat)) *
                    power(sin(radians(lon - %(lon)s) / 2), 2))) AS km
-          FROM places
+          FROM public_places
           WHERE content_type = ANY(%(types)s) AND lat BETWEEN %(lat_min)s AND %(lat_max)s
             AND lon BETWEEN %(lon_min)s AND %(lon_max)s
             AND NOT (content_type = 39 AND title ~* %(restricted_meal)s)
@@ -177,7 +179,8 @@ def public_stop(place: dict, leg: int, arrive: int, leave: int,
             "type": place["content_type"], "slot": slot_of(place),
             "addr": place.get("addr") or "", "lat": place["lat"], "lon": place["lon"],
             "image": place.get("image_url"), "arrive": clock(arrive), "leave": clock(leave),
-            "leg_min": leg, "reason": reason, "notes": notes}
+            "leg_min": leg, "reason": reason, "notes": notes,
+            "corrections": place.get("public_corrections") or {}}
 
 
 def build(conn, spec: dict) -> dict:

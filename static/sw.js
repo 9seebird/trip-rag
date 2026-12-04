@@ -1,7 +1,7 @@
 // 반나절 서비스워커 — 홈 화면 앱(PWA)용.
 // 화면 틀(HTML·아이콘)만 저장해 두고, 검색·코스·날씨(/api/*)는 절대 저장하지 않는다(늘 최신).
 // HTML 은 '네트워크 먼저' — 배포하면 바로 새 화면, 오프라인일 때만 저장본.
-const VERSION = "banajeol-v7";
+const VERSION = "banajeol-v8";
 const SHELL = ["/", "/back-to-top.css", "/back-to-top.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", e => {

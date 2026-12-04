@@ -9,12 +9,12 @@ from typing import Literal
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, StrictStr
 
 from ingest.config import EMBED_MODEL
 from ingest.db import connect
 from ingest.migrate import apply as apply_migrations
-from . import cache, kakao, limits, pages, quality, road_route, weather
+from . import cache, kakao, limits, pages, quality, road_route, verified, weather
 from .course import build as build_course
 from .trip_plan import build as build_trip, minutes as trip_minutes
 from .extract import AREA_NAME
@@ -103,11 +103,12 @@ def find(
     offs = sorted({f for f in (off or "").split(",") if f in OFFABLE})
     adds = {k: v for k, v in (("indoor", indoor), ("pet", pet or None), ("access", access or None)) if v is not None}
     # 위치는 약 100m 단위로 묶어 캐시를 같이 쓴다. 날짜를 넣는 건 '이번 주말 축제' 같은 질문 때문
-    key = cache.make_key("find", v=3, q=qn, area=area, limit=limit, day=time.strftime("%Y%m%d"),   # v3: 산책 유형 규칙 적용 결과를 이전 캐시와 분리
-                         near=[round(lat, 3), round(lon, 3), radius] if near else None,
-                         off=offs or None, add=adds or None)
     t0 = time.time()
     with connect() as conn:
+        key = cache.make_key("find", v=4, correction=verified.revision(conn), q=qn, area=area,
+                             limit=limit, day=time.strftime("%Y%m%d"),
+                             near=[round(lat, 3), round(lon, 3), radius] if near else None,
+                             off=offs or None, add=adds or None)
         hit = cache.get(conn, "find", key)
         if hit:
             cache.log(conn, "find", qn, area, bool(near), 0 if hit.get("weak") else len(hit.get("items", [])),
@@ -293,7 +294,7 @@ def event_extra(r):
 def place(cid: int):
     """장소 한 곳의 전체 정보 (첫 화면 카드처럼 목록에 소개글이 없을 때 상세 창이 부른다)."""
     with connect() as conn:
-        r = conn.execute("SELECT * FROM places WHERE content_id = %s", (cid,)).fetchone()
+        r = conn.execute("SELECT * FROM public_places WHERE content_id = %s", (cid,)).fetchone()
         if not r:
             raise HTTPException(404)
         r = dict(r)
@@ -327,7 +328,8 @@ def parking(response: Response, id: int = Query(..., ge=1, description="주차�
     """선택한 장소의 주차 설명과 근처 주차장 위치를 요청할 때만 반환한다."""
     response.headers["Cache-Control"] = "no-store"
     with connect() as conn:
-        row = conn.execute("SELECT lat, lon, parking FROM places WHERE content_id = %s", (id,)).fetchone()
+        row = conn.execute("SELECT lat, lon, public_parking AS parking FROM public_places WHERE content_id = %s",
+                           (id,)).fetchone()
         if not row:
             raise HTTPException(404, "기준 장소를 찾을 수 없습니다.")
         if row["lat"] is None or row["lon"] is None:
@@ -433,9 +435,10 @@ def course(
     radius: float = Query(5.0, ge=1, le=30, description="후보 반경 km. 후보가 없으면 칸마다 2배·4배로 넓힌다"),
     llm: bool = Query(True, description="false 면 모델 없이 규칙(가장 가까운 곳 + 최단 순서)"),
 ):
-    key = cache.make_key("course", id=id, radius=radius, llm=llm, version=2)
     t0 = time.time()
     with connect() as conn:
+        key = cache.make_key("course", id=id, radius=radius, llm=llm, version=3,
+                             correction=verified.revision(conn))
         hit = cache.get(conn, "course", key)
         if hit:
             cache.log(conn, "course", str(id), None, results=len(hit.get("stops", [])),
@@ -645,6 +648,10 @@ class FieldCheckUpdate(BaseModel):
     note: str = Field("", max_length=1000)
 
 
+class CorrectionUpdate(BaseModel):
+    value: StrictBool | StrictStr
+
+
 @app.get("/api/admin/quality/questions")
 def admin_quality_questions(response: Response, x_admin_token: str | None = Header(None)):
     _admin(x_admin_token)
@@ -728,6 +735,36 @@ def admin_quality_field_check(content_id: int,
                                          data.source_kind, data.evidence_url, data.note)
     if not saved:
         raise HTTPException(404, "장소를 찾을 수 없습니다")
+    return {"ok": True}
+
+
+@app.patch("/api/admin/quality/place/{content_id}/{field_name}/correction")
+def admin_publish_correction(content_id: int,
+                             field_name: Literal["indoor", "usetime", "restdate", "parking"],
+                             data: CorrectionUpdate, response: Response,
+                             x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        status = quality.publish_correction(conn, content_id, field_name, data.value)
+    if status == "missing":
+        raise HTTPException(404, "장소를 찾을 수 없습니다")
+    if status != "ok":
+        raise HTTPException(422, {"stale": "원천 값이 바뀌어 다시 확인해야 합니다",
+                                  "evidence_required": "공식 출처가 있는 불일치 판정이 필요합니다",
+                                  "same": "원천 값과 다른 교정값을 입력하세요"}.get(status, "교정값을 확인하세요"))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/quality/place/{content_id}/{field_name}/correction")
+def admin_retract_correction(content_id: int,
+                             field_name: Literal["indoor", "usetime", "restdate", "parking"],
+                             response: Response, x_admin_token: str | None = Header(None)):
+    _admin(x_admin_token)
+    response.headers["Cache-Control"] = "no-store"
+    with connect() as conn:
+        if not quality.retract_correction(conn, content_id, field_name):
+            raise HTTPException(404, "공개 중인 교정값이 없습니다")
     return {"ok": True}
 
 

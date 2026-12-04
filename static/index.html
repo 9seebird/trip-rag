@@ -373,6 +373,8 @@ dialog::backdrop{background:rgba(10,12,10,.45)}
 .dx h2{margin:6px 0 2px;font-size:21px;letter-spacing:-.03em}
 .dx .ov{font-size:14.5px;color:var(--ink-2);white-space:pre-line;margin:12px 0}
 .review-search{margin:16px 0 2px;padding:14px 16px;border:1px solid var(--accent-line);border-radius:14px;background:var(--accent-soft)}
+.verified-source{margin:10px 0;padding:10px 12px;border:1px solid var(--accent-line);border-radius:11px;background:var(--accent-soft);font-size:12px;line-height:1.55}
+.verified-source b{display:block}.verified-source a{color:var(--accent);font-weight:700}
 .review-search b{display:block;font-size:14px}.review-search p{margin:3px 0 10px;color:var(--ink-2);font-size:12.5px}
 .review-search .review-links{display:flex;flex-wrap:wrap;gap:7px}
 .review-search a{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--accent-line);border-radius:9px;
@@ -2089,6 +2091,15 @@ async function loadLodgings(id){
   catch (e) { lodgingState.set(id, {status:"unavailable"}); }
   updateLodgingPanels(id);
 }
+function correctionNote(r){
+  const names = {indoor:"실내·실외",usetime:"운영시간",restdate:"쉬는 날",parking:"주차"};
+  const entries = Object.entries(r.corrections || {}).filter(([field, meta]) => names[field] && meta?.source_url);
+  if (!entries.length) return "";
+  return `<div class="verified-source"><b>운영 주체의 공식 안내로 확인한 정보</b>${entries.map(([field, meta]) => {
+    const day = meta.verified_at ? new Date(meta.verified_at).toLocaleDateString("ko-KR", {timeZone:"Asia/Seoul"}) : "";
+    return `<span>${names[field]} · <a href="${esc(meta.source_url)}" target="_blank" rel="noopener noreferrer">확인 출처 ↗</a>${day ? ` · ${esc(day)} 확인` : ""}</span>`;
+  }).join("<br>")}</div>`;
+}
 function detail(id){
   const r = state.items.find(x => String(x.content_id) === String(id))
          || (state.homeItems || []).find(x => String(x.content_id) === String(id))
@@ -2130,6 +2141,7 @@ function detail(id){
       <h2>${esc(r.title)}</h2>
       <div class="addr" style="color:var(--muted);font-size:13.5px">${esc(r.addr)}</div>
       ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+      ${correctionNote(r)}
       ${crowdBlock(r)}
       ${factBlock("반려동물 동반", r.pet_info, PET_FIELDS)}
       ${factBlock("무장애 정보", r.access_info, ACCESS_FIELDS)}
@@ -2380,6 +2392,7 @@ function renderCourse(){
             <div class="addr">${esc(shortAddr(s.addr))}</div>
             ${i && s.reason ? `<p class="why">${esc(s.reason)}</p>` : ""}
             ${sch[i].warns.length ? `<div class="warns">${sch[i].warns.map(([c, w]) => `<span class="${c}">${esc(w)}</span>`).join("")}</div>` : ""}
+            ${correctionNote(s)}
             <div class="links">
               <button class="course-detail" type="button" data-course-detail="${s.content_id}" aria-label="${esc(s.title)} 상세정보 보기">상세정보</button>
               <a target="_blank" rel="noopener" href="https://map.kakao.com/link/map/${encodeURIComponent(s.title)},${s.lat},${s.lon}">지도</a>

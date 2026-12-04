@@ -20,6 +20,7 @@ from ingest.config import EMBED_MODEL
 from .extract import extract
 from .vocab import content_tokens, judge, search_text, stems
 from .hours import parse as parse_hours
+from . import verified
 
 # 서비스 화면에서 리랭크를 기다리는 최대 시간(초). 넘으면 벡터 순서로 보여준다.
 # Gemini 생성 모델로 순위를 매기면 20~40초가 걸리기도 해서 둔 상한.
@@ -97,7 +98,7 @@ def _where(f):
     if f.get("types"):
         where.append("p.content_type = ANY(%(types)s)"); params["types"] = list(f["types"])
     if f.get("indoor") is not None:
-        where.append("p.indoor IS DISTINCT FROM %(not_indoor)s"); params["not_indoor"] = not f["indoor"]
+        where.append("p.public_indoor IS DISTINCT FROM %(not_indoor)s"); params["not_indoor"] = not f["indoor"]
     if f.get("side") in _SIDE_SQL and f.get("area"):
         # "제주 동쪽" — 그 지역의 동서(남북) 폭 가운데를 기준으로 반을 가른다. 지역이 있을 때만.
         # 중앙값으로 가르면 장소가 몰린 시내 쪽으로 기준이 쏠린다(제주시 용두암이 '동쪽'에 들어감).
@@ -145,6 +146,7 @@ def km_between(a_lat, a_lon, b_lat, b_lon):
 
 
 def _row(r):
+    r = verified.row(r)
     ov = r.get("overview") or ""
     return {
         "content_id": r["content_id"],
@@ -165,6 +167,7 @@ def _row(r):
         "parking": r.get("parking"), "usefee": r.get("usefee"),
         "tel": r.get("tel") or r.get("infocenter"), "menu": r.get("menu"),
         "homepage": r.get("homepage"),
+        "corrections": r.get("public_corrections") or {},
         "event_start": r.get("event_start"), "event_end": r.get("event_end"),
         "pet_info": r.get("pet_info"), "access_info": r.get("access_info"),
         "stroller_ok": r.get("stroller_ok"), "wheelchair_ok": r.get("wheelchair_ok"),
@@ -217,7 +220,7 @@ def keyword_search(conn, q, limit=8, filters=None):
       + (SELECT count(*) FROM unnest(%(toks)s::text[]) t
          WHERE coalesce(p.overview,'') ILIKE '%%'||t||'%%') AS hits,
         similarity(p.title, %(q)s) AS sim
-      FROM places p
+      FROM public_places p
       {"WHERE " + " AND ".join(where) if where else ""}
     )
     SELECT * FROM scored WHERE hits > 0 ORDER BY hits DESC, sim DESC, title LIMIT %(limit)s
@@ -240,7 +243,7 @@ def vector_candidates(conn, q, pool=30, filters=None, model=EMBED_MODEL):
     params.update(model=model, qv=to_pgvector(qv), pool=pool)
     sql = f"""
     SELECT p.*, c.text AS chunk_text, c.embedding <=> %(qv)s::vector AS distance
-    FROM chunks c JOIN places p ON p.content_id = c.content_id
+    FROM chunks c JOIN public_places p ON p.content_id = c.content_id
     WHERE {" AND ".join(where)} ORDER BY distance LIMIT %(pool)s
     """
     seen, out = set(), []

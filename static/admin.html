@@ -50,6 +50,7 @@ td.n{text-align:right}
 .qa-list{display:grid;gap:12px}.qa-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}.qa-item h3{font-size:15px;margin:0 0 4px}.qa-item p{margin:5px 0}.qa-item small{color:var(--muted)}.qa-item a{color:var(--accent)}.qa-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.qa-note{display:block;width:100%;min-height:50px;resize:vertical}.qa-field{display:grid;gap:7px;margin:10px 0}.qa-field input,.qa-field select,.qa-field textarea{width:100%}.qa-issues{display:grid;gap:8px}.qa-issue{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.qa-issue p{margin:0}.qa-issue small{display:block;color:var(--muted)}.qa-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}.qa-value{padding:8px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}.qa-value b{display:block}.qa-value small{display:block;color:var(--muted)}
 .qa-current{max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface-2)}
 .qa-guide{padding:11px 13px;margin:10px 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}.qa-guide b{display:block;margin-bottom:3px}
+.qa-correction{margin-top:14px;padding:14px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-soft)}.qa-correction h3{margin:0 0 5px;font-size:15px}.qa-correction p{font-size:12.5px}.qa-correction textarea,.qa-correction select{width:100%;margin:5px 0 9px}.qa-correction .actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:600px){.inquiry-head time{margin-left:0;width:100%}.inquiry-actions textarea{flex-basis:100%}.qa-values{grid-template-columns:repeat(2,minmax(0,1fr))}.qa-value{min-width:0}}
 </style>
 </head>
@@ -308,7 +309,7 @@ async function qualityFetch(path, options={}){
 }
 function qualityFrame(inner){
   $("#app").innerHTML=`<header><h1>데이터 품질 검수</h1><div><button id="qaStats">통계</button> <button id="qaInquiries">문의·의견</button> <button id="qaRefresh">새로고침</button> <button id="qaLogout">나가기</button></div></header>
-    <p class="muted">검색은 여행자의 눈으로, 운영정보는 운영 주체의 공식 안내나 전화·현장 확인으로 살펴봅니다. 확신이 없으면 보류하세요. 판정 기록은 관광공사 원본을 수정하지 않습니다.</p>
+    <p class="muted">검색은 여행자의 눈으로, 운영정보는 운영 주체의 공식 안내나 전화·현장 확인으로 살펴봅니다. 확신이 없으면 보류하세요. 관광공사 원본은 보존하고, 공식 근거가 있는 불일치만 별도로 공개 교정할 수 있습니다.</p>
     <div class="qa-tabs"><button id="qaSearchTab" aria-pressed="${qualityView.tab==='search'}">검색 결과 검수</button><button id="qaFieldsTab" aria-pressed="${qualityView.tab==='fields'}">장소 정보 점검</button></div>${inner}<p id="qaMsg" class="view-msg" role="status"></p>`;
   $("#qaStats").onclick=()=>load();$("#qaInquiries").onclick=()=>loadInquiries();
   $("#qaRefresh").onclick=()=>loadQuality(qualityView.tab);
@@ -361,6 +362,15 @@ async function loadQualityPlace(id,field=qualityView.field){
 }
 function renderQualityFields(){
   const issues=qualityView.issues||[],p=qualityView.place,field=qualityView.field;
+  const review=p?.checks?.[field];
+  const canPublish=['indoor','usetime','restdate','parking'].includes(field)&&review?.verdict==='mismatch'&&review?.source_kind==='official_site'&&!review?.stale&&review?.evidence_url;
+  const correctionForm=canPublish?`<div class="qa-correction"><h3>공개 정보 교정</h3>
+    <p>관광공사 원문은 보존합니다. 공식 안내로 확인한 값과 출처·확인 시각을 공개 화면에 표시합니다. 원문이 바뀌면 교정값은 자동으로 빠집니다.</p>
+    ${review.published_at?`<p><b>현재 공개값:</b> ${esc(field==='indoor'?(review.corrected_bool?'실내':'야외'):review.corrected_text)} · ${esc(fmtDate(review.published_at))} 반영</p>`:''}
+    <form id="qaCorrectionForm"><label for="qaCorrectionValue">교정할 값</label>
+    ${field==='indoor'?`<select id="qaCorrectionValue" required><option value="">선택</option><option value="true" ${review.corrected_bool===true?'selected':''}>실내</option><option value="false" ${review.corrected_bool===false?'selected':''}>야외</option></select>`:
+      `<textarea id="qaCorrectionValue" rows="2" maxlength="250" required>${esc(review.corrected_text||'')}</textarea>`}
+    <div class="actions"><button type="submit">공개 교정값 반영</button>${review.published_at?'<button type="button" id="qaCorrectionRemove">공개 교정 중지</button>':''}</div></form></div>`:'';
   const selected=p?`<div class="card" id="qaPlace"><h2>${esc(p.title)} <span class="muted">#${Number(p.content_id)}</span></h2>
     <p>${esc(p.addr)} · <a href="/place/${Number(p.content_id)}" target="_blank" rel="noopener noreferrer">공개 상세 ↗</a>
     · <a href="https://search.naver.com/search.naver?query=${encodeURIComponent(p.title+' '+(p.addr||'')+' 공식 안내')}" target="_blank" rel="noopener noreferrer">공식 안내 찾기 ↗</a></p>
@@ -373,10 +383,10 @@ function renderQualityFields(){
       <div class="qa-field"><label for="qaSource">어떻게 확인했나요?</label><select id="qaSource"><option value="">선택</option><option value="official_site">운영 주체의 공식 안내</option><option value="phone">전화 확인</option><option value="on_site">현장 확인</option></select></div>
       <div class="qa-field"><label for="qaUrl">공식 안내 주소 (공식 안내 선택 시 필수)</label><input id="qaUrl" type="url" maxlength="500" placeholder="https://..."></div>
       <div class="qa-field"><label for="qaFieldNote">확인 근거·다른 값 (전화·현장·기타는 8자 이상)</label><textarea id="qaFieldNote" maxlength="1000" rows="3"></textarea></div>
-      <button type="submit">판정 저장</button><p class="muted">저장해도 관광공사 원문이나 공개 장소 정보는 바뀌지 않습니다.</p></form></div>`:'';
+      <button type="submit">판정 저장</button><p class="muted">판정을 다시 저장하면 기존 공개 교정값은 해제됩니다.</p></form>${correctionForm}</div>`:'';
   qualityFrame(`<div class="card"><h2>장소 정보 점검</h2><p class="muted">표시된 곳을 전부 확인할 필요는 없습니다. 자동 점검은 의심 사례만 보여 주며, 실제 오류라는 뜻은 아닙니다. 운영 주체의 안내를 찾을 수 있는 곳부터 하나씩 확인하세요.</p>
     <form id="qaPlaceFind" class="toolbar"><label for="qaPlaceId">장소 ID 직접 확인</label><input id="qaPlaceId" type="number" min="1" required placeholder="관광정보 ID"><button>열기</button></form></div>${selected}
-    <div class="card" style="margin-top:14px"><h2>자동 점검 후보 · 표시 ${issues.length}건</h2><div class="qa-issues">${issues.map(x=>`<div class="qa-issue"><div><b>${esc(x.reason)}</b> · ${esc(x.title)} <small>#${Number(x.content_id)} · ${esc(x.addr)} · 현재 값: ${esc(x.value||'없음')}${x.last_verdict?` · 이전 ${esc(verdictName[x.last_verdict])}${x.stale?'(값 변경)':''}`:''}</small></div><button data-open-place="${Number(x.content_id)}" data-field="${esc(x.field_name)}">검수</button></div>`).join('')||'<p class="muted">표시할 의심 사례가 없습니다.</p>'}</div></div>`);
+    <div class="card" style="margin-top:14px"><h2>자동 점검 후보 · 표시 ${issues.length}건</h2><div class="qa-issues">${issues.map(x=>`<div class="qa-issue"><div><b>${esc(x.reason)}</b> · ${esc(x.title)} <small>#${Number(x.content_id)} · ${esc(x.addr)} · 원천 값: ${esc(x.value||'없음')}${x.last_verdict?` · 이전 ${esc(verdictName[x.last_verdict])}${x.stale?'(값 변경)':''}`:''}${x.published_at&&!x.stale?' · 공개 교정 중':''}</small></div><button data-open-place="${Number(x.content_id)}" data-field="${esc(x.field_name)}">검수</button></div>`).join('')||'<p class="muted">표시할 의심 사례가 없습니다.</p>'}</div></div>`);
   $("#qaPlaceFind").onsubmit=e=>{e.preventDefault();loadQualityPlace($("#qaPlaceId").value,"usetime")};
   $("#app").querySelectorAll("[data-open-place]").forEach(b=>b.onclick=()=>loadQualityPlace(b.dataset.openPlace,b.dataset.field));
   if(!p)return;
@@ -388,6 +398,20 @@ function renderQualityFields(){
       renderQualityFields();$("#qaMsg").textContent="확인 근거를 저장했습니다.";
     }catch(err){$("#qaMsg").textContent=err.message;button.disabled=false}
   };
+  if(canPublish){
+    $("#qaCorrectionForm").onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button[type="submit"]');button.disabled=true;
+      try{const raw=$("#qaCorrectionValue").value;const value=field==='indoor'?raw==='true':raw.trim();
+        await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}/${encodeURIComponent(field)}/correction`,
+          {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({value})});
+        qualityView.place=await (await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}`)).json();renderQualityFields();$("#qaMsg").textContent="공식 근거와 교정값을 공개 화면에 반영했습니다.";
+      }catch(err){$("#qaMsg").textContent=err.message;button.disabled=false}
+    };
+    if(review.published_at)$("#qaCorrectionRemove").onclick=async()=>{
+      try{await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}/${encodeURIComponent(field)}/correction`,{method:"DELETE"});
+        qualityView.place=await (await qualityFetch(`/api/admin/quality/place/${Number(p.content_id)}`)).json();renderQualityFields();$("#qaMsg").textContent="공개 교정을 중지했습니다.";
+      }catch(err){$("#qaMsg").textContent=err.message}
+    };
+  }
 }
 load();
 </script>

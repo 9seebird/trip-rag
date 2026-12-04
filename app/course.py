@@ -155,7 +155,8 @@ def fallback(anchor, cands):
 def _place(conn, cid):
     return conn.execute(
         "SELECT content_id, content_type, title, addr, lat, lon, image_url, overview, cat3,"
-        " indoor, baby_ok, area_code, usetime, restdate FROM places WHERE content_id = %s", (cid,)).fetchone()
+        " public_indoor AS indoor, baby_ok, area_code, public_usetime AS usetime,"
+        " public_restdate AS restdate, public_corrections FROM public_places WHERE content_id = %s", (cid,)).fetchone()
 
 
 def candidates(conn, anchor, slot, radius, exclude, k=4):
@@ -169,12 +170,13 @@ def candidates(conn, anchor, slot, radius, exclude, k=4):
     meal_sql = "AND NOT (title ~* %(restricted_meal)s)" if base == "meal" else ""
     sql = f"""
     SELECT * FROM (
-      SELECT content_id, content_type, title, addr, lat, lon, image_url, overview, cat3, indoor, baby_ok,
-        usetime, restdate,
+      SELECT content_id, content_type, title, addr, lat, lon, image_url, overview, cat3,
+        public_indoor AS indoor, baby_ok, public_usetime AS usetime,
+        public_restdate AS restdate, public_corrections,
         6371 * 2 * asin(sqrt(
           power(sin(radians(lat - %(lat)s) / 2), 2) +
           cos(radians(%(lat)s)) * cos(radians(lat)) * power(sin(radians(lon - %(lon)s) / 2), 2))) AS km
-      FROM places
+      FROM public_places
       WHERE content_type = ANY(%(types)s) AND lat IS NOT NULL
         AND NOT (content_id = ANY(%(exclude)s)) {cafe_sql} {meal_sql}
     ) t WHERE km <= %(radius)s ORDER BY km LIMIT %(k)s
@@ -250,6 +252,7 @@ def _stop(p, slot, reason, prev, kmh=CAR_KMH):
         "content_type": p["content_type"],
         "addr": p.get("addr"), "image": p.get("image_url"), "lat": p["lat"], "lon": p["lon"],
         "indoor": p.get("indoor"), "baby_ok": p.get("baby_ok"),
+        "corrections": p.get("public_corrections") or {},
         "snippet": (ov[:120] + "…") if len(ov) > 120 else ov,
         "reason": reason,
         "leg_km": round(km, 1), "leg_min": drive_min(km, kmh), "stay_min": SLOTS[base][3],

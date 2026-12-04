@@ -24,7 +24,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from ingest.db import connect
-from . import cache, weather
+from . import cache, verified, weather
 from .extract import AREA_NAME
 from .weather import KST
 
@@ -54,7 +54,7 @@ THEMES = [
      "q": "비 오는 날 가기 좋은 실내",
      "intro": "비가 오거나 너무 덥고 추운 날에도 일정을 바꾸지 않아도 되는 실내 관광지와 문화시설을 모았습니다. "
               "박물관·미술관·전시관·실내 체험 시설처럼 날씨 영향을 덜 받는 곳 위주예요.",
-     "where": "p.indoor IS TRUE AND p.content_type IN (12, 14)"},
+     "where": "p.public_indoor IS TRUE AND p.content_type IN (12, 14)"},
     {"slug": "with-kids", "title": "아이랑 가기 좋은 곳", "short": "아이랑",
      "q": "아이랑 가기 좋은 체험",
      "intro": "아이와 함께 반나절을 보내기 좋은 체험 시설, 과학관, 동물원·아쿠아리움, 놀이 공간을 모았습니다. "
@@ -208,6 +208,8 @@ h2 small a{color:var(--accent);text-decoration:none}
 .review-box{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:14px 0 20px;padding:14px 18px;
   border:1px solid #a8ddd8;border-radius:14px;background:var(--accent-soft)}
 .review-box b{display:block;font-size:14px}.review-box p{margin:2px 0 0;color:var(--ink-2);font-size:12.5px}
+.verified-source{margin:12px 0 16px;padding:12px 15px;border:1px solid #a8ddd8;border-radius:12px;background:var(--accent-soft);font-size:12.5px}
+.verified-source b{display:block}.verified-source ul{margin:5px 0 0;padding-left:18px}.verified-source a{color:var(--accent);font-weight:700}
 .review-box .review-links{display:flex;flex-wrap:wrap;gap:7px;flex:none}.review-box a{display:inline-flex;align-items:center;
   padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--accent);
   font-size:13px;font-weight:700;text-decoration:none}
@@ -320,8 +322,9 @@ COLS = ("p.content_id, p.title, p.addr, p.image_url, p.area_code, p.content_type
 
 def cached(kind_key, build):
     """완성된 HTML 을 한 시간 캐시 (같은 시간대엔 DB 를 다시 안 읽는다)."""
-    key = cache.make_key("page", v="parking-20261203", k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
     with connect() as conn:
+        key = cache.make_key("page", v="verified-20261204", correction=verified.revision(conn),
+                             k=kind_key, h=datetime.now(KST).strftime("%Y%m%d%H"))
         hit = cache.get(conn, "page", key)
         if hit:
             return hit
@@ -475,11 +478,11 @@ def area_page(slug: str):
                 ORDER BY {shuffle_sql()} LIMIT 8""", p | {"sat": sat, "sun": sun}).fetchall()
         except Exception:
             calm = []
-        pick = lambda cond, n=8: conn.execute(f"""SELECT {COLS} FROM places p WHERE p.area_code = %(a)s
+        pick = lambda cond, n=8: conn.execute(f"""SELECT {COLS} FROM public_places p WHERE p.area_code = %(a)s
             AND p.image_url IS NOT NULL AND p.overview IS NOT NULL AND {cond}
             ORDER BY {shuffle_sql()} LIMIT {n}""", p).fetchall()
-        indoor = pick("p.indoor IS TRUE AND p.content_type IN (12, 14)")
-        sights = pick("p.content_type = 12 AND p.indoor IS NOT TRUE")
+        indoor = pick("p.public_indoor IS TRUE AND p.content_type IN (12, 14)")
+        sights = pick("p.content_type = 12 AND p.public_indoor IS NOT TRUE")
         food = pick("p.content_type = 39")
         if not (fest or calm or indoor or sights or food):
             return None
@@ -642,9 +645,9 @@ def theme_page(slug: str):
         raise HTTPException(404)
 
     def build(conn):
-        rows = conn.execute(f"""SELECT {COLS} FROM places p WHERE p.image_url IS NOT NULL AND p.overview IS NOT NULL
+        rows = conn.execute(f"""SELECT {COLS} FROM public_places p WHERE p.image_url IS NOT NULL AND p.overview IS NOT NULL
             AND ({th["where"]}) ORDER BY {shuffle_sql()} LIMIT 40""").fetchall()
-        total = conn.execute(f"SELECT count(*) n FROM places p WHERE ({th['where']})").fetchone()["n"]
+        total = conn.execute(f"SELECT count(*) n FROM public_places p WHERE ({th['where']})").fetchone()["n"]
         others = "".join(f'<a class="chip{" on" if x["slug"] == slug else ""}" href="/theme/{x["slug"]}">{e(x["short"])}</a>' for x in THEMES)
         body = f"""<div class="crumb"><a href="/">반나절</a> › <a href="/theme">테마 여행</a> › {e(th["short"])}</div>
 <h1>{e(th["title"])}</h1>
@@ -665,10 +668,10 @@ def theme_page(slug: str):
 @router.get("/place/{cid}")
 def place_page(cid: int):
     def build(conn):
-        r = conn.execute("SELECT * FROM places WHERE content_id = %s", (cid,)).fetchone()
+        r = conn.execute("SELECT * FROM public_places WHERE content_id = %s", (cid,)).fetchone()
         if not r:
             return None
-        r = dict(r)
+        r = verified.row(r)
         name = AREA_NAME.get(r["area_code"], "")
         slug = SLUG.get(r["area_code"])
         typ = TYPE.get(r["content_type"], "")
@@ -729,15 +732,26 @@ def place_page(cid: int):
             status = ("진행 중" if r["event_start"] <= t <= r["event_end"] else
                       "곧 열려요" if r["event_start"] > t else "끝난 행사")
         tags = "".join(f'<span class="tag">{e(x)}</span>' for x in [typ, status, *flags] if x)
+        corrections = r.get("public_corrections") or {}
+        field_labels = {"indoor": "실내·실외", "usetime": "운영시간", "restdate": "쉬는 날", "parking": "주차"}
+        checked = "".join(
+            f'<li>{e(field_labels[k])} · <a href="{e(v["source_url"])}" target="_blank" rel="noopener noreferrer">'
+            f'운영 주체의 공식 안내 ↗</a> · {e(datetime.fromisoformat(v["verified_at"]).astimezone(KST).strftime("%Y.%m.%d"))} 확인</li>'
+            for k, v in corrections.items() if k in field_labels and v.get("source_url") and v.get("verified_at"))
+        source_note = f'<div class="verified-source"><b>공식 안내로 교정한 정보</b><ul>{checked}</ul></div>' if checked else ""
+        fact_note = ("기본 정보는 한국관광공사 기준이며, 위에 표시된 항목은 운영 주체의 공식 안내로 교정했어요. "
+                     "방문 전에 다시 확인해 주세요." if checked else
+                     "한국관광공사 정보 기준이에요. 운영시간·요금은 바뀔 수 있으니 방문 전에 확인하세요.")
         body = f"""<div class="crumb"><a href="/">반나절</a> › {f'<a href="/area/{slug}">{e(name)}</a> › ' if slug else ''}{e(r["title"])}</div>
 <div>{tags}</div><h1>{e(r["title"])}</h1>
 <p class="lead" style="margin-bottom:6px">{e(addr)}</p>
+{source_note}
 {hero}
 {reviews}
 <div class="cols"><div>{f'<div class="ov">{e(ov)}</div>' if ov else '<p class="empty">소개글을 받아 오는 중이에요. 하루 안에 채워져요.</p>'}
 <div class="acts">{course}{f'<a class="btn" href="/?parking={cid}">주변 주차장 확인</a><a class="btn" href="/?lodgings={cid}">근처 숙소·예약 사이트 보기</a>' if r.get('lat') is not None and r.get('lon') is not None else ''}{home_btn}{mapl}<a class="btn" href="/contact?source=/place/{cid}">정보 오류 알리기</a>{f'<a class="btn" href="/area/{slug}">{e(name)} 이번 주말</a><a class="btn" href="/area/{slug}/places/1">{e(name)} 여행지 전체 목록</a>' if slug else ''}</div></div>
 <div class="box"><dl class="facts">{''.join(f'<dt>{k}</dt><dd>{e(v)}</dd>' for k, v in facts) or '<dd>정보가 아직 없어요.</dd>'}</dl>
-<p style="font-size:12px;color:var(--muted);margin:12px 0 0">한국관광공사 정보 기준이에요. 운영시간·요금은 바뀔 수 있으니 방문 전에 확인하세요.</p></div></div>
+<p style="font-size:12px;color:var(--muted);margin:12px 0 0">{fact_note}</p></div></div>
 {f'<h2>근처 가볼 만한 곳 <small>{e(r["title"])} 주변</small></h2>' + grid(near, lambda x: card(x, TYPE.get(x["content_type"], ""))) if near else ''}"""
         ld_type = {12: "TouristAttraction", 14: "Museum", 15: "Event", 28: "SportsActivityLocation",
                    39: "Restaurant"}.get(r["content_type"], "Place")
